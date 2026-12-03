@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="login-box">
+    <h1>EGO<span>-SALES</span></h1>
+    <p class="subtitle">Recta Final — Competencia Interna y Recompensas</p>
+
+    <form method="POST" action="{{ url_for('login') }}">
+        <label for="empleado_num">Número de Empleado (PS)</label>
+        <input type="text" id="empleado_num" name="empleado_num" placeholder="Ej. 362154" required>
+
+        <label for="password">Contraseña</label>
+        <input type="password" id="password" name="password" placeholder="••••••" required>
+
+        <button type="submit" class="btn btn-primary">INGRESAR</button>
+    </form>
+
+    <p class="hint">
+        ¿Primera vez ejecutando el sistema?<br>
+        <a href="{{ url_for('seed_equipo') }}">Cargar plantilla operativa oficial (15 integrantes)</a>
+    </p>
+</div>
+{% endblock %}

@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+    <h3>Capturar Corte Diario</h3>
+    <form method="POST" action="{{ url_for('capturar') }}">
+        <label for="fecha">Fecha del Corte</label>
+        <input type="date" id="fecha" name="fecha" value="{{ hoy }}" required>
+
+        <label for="asistencia">Asistencia Total del Cine (Para Incidencia %)</label>
+        <input type="number" id="asistencia" name="asistencia" min="1" value="300" required>
+
+        <label style="margin-top: 1rem;">Ventas por Integrante (Marca si tuvo turno)</label>
+        {% for emp in empleados %}
+        <div class="capture-item">
+            <input type="checkbox" name="turno_{{ emp.id_usuario }}" value="1">
+            <div>
+                <strong>{{ emp.nombre.title() }}</strong>
+                <span class="meta">PS: {{ emp.empleado_num }}</span>
+            </div>
+            <input type="number" name="ventas_{{ emp.id_usuario }}" min="0" value="0">
+        </div>
+        {% endfor %}
+
+        <button type="submit" class="btn btn-primary" style="margin-top: 1rem;">GUARDAR CORTE</button>
+    </form>
+</div>
+{% endblock %}

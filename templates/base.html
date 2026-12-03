@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EGO-SALES | Recta Final</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    {% if session.get('user_id') %}
+    <nav class="navbar">
+        <a href="{{ url_for('dashboard') }}" class="brand">EGO<span>-SALES</span></a>
+        <div class="nav-links">
+            <a href="{{ url_for('dashboard') }}">Tabla</a>
+            {% if session.get('rol') == 'Lider' %}
+            <a href="{{ url_for('capturar') }}">+ Corte</a>
+            <a href="{{ url_for('usuarios') }}">Equipo</a>
+            {% endif %}
+            <a href="{{ url_for('logout') }}" class="btn-exit">Salir</a>
+        </div>
+    </nav>
+    {% endif %}
+
+    <main class="container">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for cat, msg in messages %}
+                    <div class="alert alert-{{ cat }}">{{ msg }}</div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+    </main>
+
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+    <h3>Agregar Participante</h3>
+    <form method="POST" action="{{ url_for('usuarios') }}">
+        <label for="nombre">Nombre Completo</label>
+        <input type="text" id="nombre" name="nombre" placeholder="Ej. JUAN PEREZ" required>
+
+        <label for="empleado_num">Número de Empleado (PS)</label>
+        <input type="text" id="empleado_num" name="empleado_num" placeholder="Ej. 365000" required>
+
+        <label for="password">Contraseña Inicial</label>
+        <input type="text" id="password" name="password" value="123456" required>
+
+        <label for="id_rol">Rol</label>
+        <select id="id_rol" name="id_rol">
+            <option value="2">Integrante (Solo consulta)</option>
+            <option value="1">Líder (Administrador)</option>
+        </select>
+
+        <button type="submit" class="btn btn-primary">REGISTRAR</button>
+    </form>
+</div>
+
+<div class="card">
+    <h3>Participantes Activos ({{ usuarios|length }})</h3>
+    {% for u in usuarios %}
+    <div class="rank-row">
+        <div>
+            <strong>{{ u.nombre.title() }}</strong>
+            <span class="meta">PS: {{ u.empleado_num }}</span>
+        </div>
+        <span class="badge">{{ u.nombre_rol }}</span>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

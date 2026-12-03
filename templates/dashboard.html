@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="header-row">
+    <div>
+        <h2>{{ session.get('nombre').title() }}</h2>
+        <span class="badge">{{ session.get('rol') }}</span>
+    </div>
+    <div class="countdown-pill">
+        Quedan <strong>{{ dias_restantes }} días</strong> del concurso
+    </div>
+</div>
+
+{% if concurso %}
+<div class="card highlight-card">
+    <span class="badge badge-gold">RECOMPENSA SEMANAL (MAYOR VOLUMEN)</span>
+    <h3>{{ concurso.recompensa_semanal }}</h3>
+    <p class="meta">Producto meta: <strong>{{ concurso.producto_meta }}</strong> (${{ concurso.precio_promo }})</p>
+    {% if ranking and ranking[0].ventas_semana > 0 %}
+    <p class="leader-line">Líder de la semana: <strong>{{ ranking[0].nombre.title() }}</strong> ({{ ranking[0].ventas_semana }} ventas)</p>
+    {% endif %}
+</div>
+
+<div class="kpi-grid">
+    <div class="kpi">
+        <span class="kpi-num">{{ total_ventas }}</span>
+        <span class="kpi-lbl">Ventas Semana</span>
+    </div>
+    <div class="kpi">
+        <span class="kpi-num">{{ conversion }}%</span>
+        <span class="kpi-lbl">Incidencia Real</span>
+    </div>
+</div>
+
+<div class="card">
+    <h3>Ranking Semanal (Lunes a Domingo)</h3>
+    {% for r in ranking %}
+    <div class="rank-row {% if loop.index == 1 and r.ventas_semana > 0 %}top-1{% elif r.ventas_semana == 0 %}zero-row{% endif %}"
+         data-name="{{ r.nombre.title() }}" data-ventas="{{ r.ventas_semana }}">
+        <div>
+            <strong>#{{ loop.index }} {{ r.nombre.title() }}</strong>
+        </div>
+        <div class="ventas-val">{{ r.ventas_semana }}</div>
+    </div>
+    {% endfor %}
+</div>
+
+{% if session.get('rol') == 'Lider' %}
+<div class="card">
+    <h3>Cerrar Semana y Premiar Líder</h3>
+    <form method="POST" action="{{ url_for('premiar_semana') }}">
+        <label for="etiqueta_semana">Etiqueta de la Semana</label>
+        <input type="text" id="etiqueta_semana" name="etiqueta_semana" value="Semana 1 - Diciembre" required>
+        <button type="submit" class="btn btn-primary">OTORGAR RECOMPENSA SEMANAL</button>
+    </form>
+</div>
+
+<div class="card">
+    <h3>Reporte Rápido para WhatsApp</h3>
+    <select id="toneSelector">
+        <option value="auto">Automático (Inteligente)</option>
+        <option value="recta_final">Recta Final (Defender 1er lugar)</option>
+        <option value="presion">Presión por Ceros</option>
+    </select>
+    <pre id="whatsappReport" class="wa-box"
+         data-total="{{ total_ventas }}"
+         data-conversion="{{ conversion }}"
+         data-dias="{{ dias_restantes }}"></pre>
+    <button type="button" id="copyBtn" class="btn btn-outline">Copiar Mensaje</button>
+</div>
+{% endif %}
+
+{% if historial_premios %}
+<div class="card">
+    <h3>Cuadro de Honor Semanal</h3>
+    {% for h in historial_premios %}
+    <p class="history-item">🏆 <strong>{{ h.ganador.title() }}</strong> — {{ h.etiqueta_semana }} ({{ h.ventas_semana }} ventas)</p>
+    {% endfor %}
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}
