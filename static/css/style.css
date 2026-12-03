@@ -1,8 +1,3 @@
-/* ==========================================================================
-   EGO-SALES — iOS Dark Nativo / Vercel Edition
-   Negro OLED (#000000) + Grises Neutros + Verde Esmeralda (#10B981)
-   ========================================================================== */
-
 :root {
   --bg-oled: #000000;
   --bg-surface: #0a0a0a;
@@ -52,10 +47,6 @@ html, body {
   -moz-osx-font-smoothing: grayscale;
   min-height: 100vh;
 }
-
-/* ==========================================================================
-   NAVEGACIÓN SUPERIOR (ESTILO VERCEL / iOS TRANSLÚCIDO)
-   ========================================================================== */
 header, nav, .navbar, .topbar {
   position: sticky;
   top: 0;
@@ -120,10 +111,6 @@ header, nav, .navbar, .topbar {
   background-color: var(--bg-elevated);
   border-color: var(--border-subtle);
 }
-
-/* ==========================================================================
-   CONTENEDOR PRINCIPAL (MOBILE FIRST)
-   ========================================================================== */
 main, .container, .wrapper {
   width: 100%;
   max-width: 860px;
@@ -145,10 +132,6 @@ p {
   color: var(--text-secondary);
   font-size: 0.9rem;
 }
-
-/* ==========================================================================
-   TARJETAS Y BANNER DE CONCURSO
-   ========================================================================== */
 .card, .panel, .box, .contest-banner, .kpi-card {
   background-color: var(--bg-card);
   border: 1px solid var(--border-subtle);
@@ -177,10 +160,6 @@ p {
   border: 1px solid var(--accent-border);
   font-variant-numeric: tabular-nums;
 }
-
-/* ==========================================================================
-   GRID DE KPIs (2 COLUMNAS EN MÓVIL, 4 EN DESKTOP)
-   ========================================================================== */
 .kpi-grid, .stats-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -221,10 +200,6 @@ p {
 .kpi-card.highlight .kpi-value {
   color: var(--accent);
 }
-
-/* ==========================================================================
-   TABLAS DE POSICIONES (ESTILO TERMINAL FINANCIERA / LINEAR)
-   ========================================================================== */
 .table-responsive, .table-wrapper {
   width: 100%;
   overflow-x: auto;
@@ -280,10 +255,6 @@ tbody tr:nth-child(1) td:last-child {
   color: var(--accent);
   font-weight: 700;
 }
-
-/* ==========================================================================
-   FORMULARIOS, INPUTS Y CHECKBOXES TÁCTILES (iOS NATIVO)
-   ========================================================================== */
 .form-group {
   margin-bottom: 0.85rem;
 }
@@ -353,8 +324,6 @@ input[type="checkbox"]:checked::before {
   border-bottom: 2px solid #000000;
   transform: rotate(-45deg) translate(1px, -1px);
 }
-
-/* Filas de captura rápida en móvil */
 .captura-row, .empleado-row {
   display: flex;
   align-items: center;
@@ -375,10 +344,6 @@ input[type="checkbox"]:checked::before {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
-
-/* ==========================================================================
-   BOTONES PLANOS DE ALTO CONTRASTE
-   ========================================================================== */
 button, .btn, input[type="submit"] {
   display: inline-flex;
   align-items: center;
@@ -416,10 +381,6 @@ button:active, .btn:active {
   background-color: var(--bg-hover);
   border-color: var(--text-secondary);
 }
-
-/* ==========================================================================
-   ALERTAS FLASH Y LOGIN CENTRADO
-   ========================================================================== */
 .alert, .flash {
   padding: 0.7rem 0.9rem;
   border-radius: var(--radius-sm);
@@ -469,10 +430,6 @@ button:active, .btn:active {
 .login-box a:hover, .auth-container a:hover {
   color: var(--accent);
 }
-
-/* ==========================================================================
-   LEADERBOARD INTUITIVO (BARRAS RELATIVAS + BRECHA + MARCADOR PERSONAL)
-   ========================================================================== */
 .ranking-header {
   display: flex;
   align-items: center;

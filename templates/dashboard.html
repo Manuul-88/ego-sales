@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
 {% block content %}
-<!-- BANNER DE CONCURSO ACTIVO -->
+
 {% if concurso %}
 <section class="contest-banner">
   <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
@@ -17,7 +17,7 @@
 </section>
 {% endif %}
 
-<!-- INDICADORES CLAVE (KPIs) -->
+
 <section class="kpi-grid">
   <div class="kpi-card highlight">
     <span class="kpi-label">Ventas Semana</span>
@@ -37,7 +37,6 @@
   </div>
 </section>
 
-<!-- RANKING SEMANAL INTUITIVO (JUEVES A MIÉRCOLES) -->
 <section class="card">
   <div class="ranking-header">
     <div>
@@ -58,8 +57,7 @@
       {% set es_yo = (r.id_usuario == session.get('user_id')) %}
 
       <div class="lb-row {% if loop.index == 1 and r.ventas_semana > 0 %}is-leader{% endif %} {% if es_yo %}is-me{% endif %}">
-        
-        <!-- Posición -->
+   
         <div class="lb-rank">
           {% if loop.index == 1 and r.ventas_semana > 0 %}
             <span class="rank-medal rank-1">1</span>
@@ -72,7 +70,6 @@
           {% endif %}
         </div>
 
-        <!-- Nombre, barra de progreso relativa y distancia al 1ro -->
         <div class="lb-info">
           <div class="lb-name-row">
             <span class="lb-name">
@@ -94,7 +91,6 @@
           </div>
         </div>
 
-        <!-- Total numérico -->
         <div class="lb-score">
           <span class="score-val">{{ r.ventas_semana }}</span>
           <span class="score-unit">uds</span>
@@ -105,7 +101,6 @@
   </div>
 </section>
 
-<!-- REPORTE RÁPIDO PARA WHATSAPP -->
 <section class="card">
   <div class="ranking-header">
     <div>
@@ -134,7 +129,6 @@ Premio semanal: {{ concurso.recompensa_semanal if concurso else '' }}</textarea>
   </button>
 </section>
 
-<!-- CIERRE SEMANAL Y PREMIACIÓN (EXCLUSIVO ROL LÍDER) -->
 {% if session.get('rol') == 'Lider' %}
 <section class="card" style="border-color: var(--border-strong);">
   <div class="ranking-header">
@@ -155,7 +149,6 @@ Premio semanal: {{ concurso.recompensa_semanal if concurso else '' }}</textarea>
 </section>
 {% endif %}
 
-<!-- HISTORIAL DE GANADORES SEMANALES -->
 <section class="card">
   <div class="ranking-header">
     <div>

@@ -16,7 +16,6 @@ DB_CONFIG = {
     "database": os.environ.get("DB_NAME", "ego_sales_db"),
 }
 
-# TiDB Cloud exige conexion segura SSL en produccion
 if os.environ.get("DB_HOST"):
     DB_CONFIG["ssl_disabled"] = False
 
@@ -25,7 +24,6 @@ def get_db():
     return mysql.connector.connect(**DB_CONFIG)
 
 
-# --- RESTRICCIONES DE ACCESO POR ROL ---
 def login_required(f):
     @wraps(f)
     def decorated(*args, **kwargs):
@@ -45,8 +43,6 @@ def lider_required(f):
         return f(*args, **kwargs)
     return decorated
 
-
-# --- CARGA INICIAL DE PLANTILLA OPERATIVA OFICIAL (15 PARTICIPANTES) ---
 @app.route("/seed-equipo")
 def seed_equipo():
     conn = get_db()
@@ -80,8 +76,6 @@ def seed_equipo():
     flash("Plantilla operativa oficial cargada (15 participantes, clave: 123456).", "success")
     return redirect(url_for("login"))
 
-
-# --- LOGIN Y LOGOUT ---
 @app.route("/", methods=["GET", "POST"])
 @app.route("/login", methods=["GET", "POST"])
 def login():
@@ -120,8 +114,6 @@ def logout():
     session.clear()
     return redirect(url_for("login"))
 
-
-# --- DASHBOARD PRINCIPAL (RANKING SEMANAL JUEVES A MIERCOLES + RECTA FINAL) ---
 @app.route("/dashboard")
 @login_required
 def dashboard():
@@ -181,8 +173,6 @@ def dashboard():
         historial_premios=historial_premios
     )
 
-
-# --- CAPTURA DIARIA DE VENTAS Y ASISTENCIA (SOLO LIDER) ---
 @app.route("/capturar", methods=["GET", "POST"])
 @lider_required
 def capturar():
@@ -229,8 +219,6 @@ def capturar():
     conn.close()
     return render_template("capturar.html", concurso=concurso, empleados=empleados, hoy=str(date.today()))
 
-
-# --- CERRAR SEMANA Y PREMIAR AL QUE MAS VENDIO (SOLO LIDER) ---
 @app.route("/premiar-semana", methods=["POST"])
 @lider_required
 def premiar_semana():
@@ -278,7 +266,6 @@ def premiar_semana():
     return redirect(url_for("dashboard"))
 
 
-# --- GESTION DE INTEGRANTES DEL EQUIPO (SOLO LIDER) ---
 @app.route("/usuarios", methods=["GET", "POST"])
 @lider_required
 def usuarios():

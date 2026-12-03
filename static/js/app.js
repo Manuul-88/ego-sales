@@ -37,7 +37,7 @@ document.addEventListener("DOMContentLoaded", () => {
             cierre = `⏳ Recta final: quedan ${dias} días para defender el 1er lugar. ${lider} va liderando la semana, pero la tabla sigue abierta. ¡Vamos por más! 💪🍿`;
         }
 
-        box.textContent = `🍿 *RANKING SEMANAL (RECTA FINAL)*\n\n${lista.join("\n")}\n\n🔥 Total semana: ${total} | 📈 Incidencia: ${conv}%\n\n${cierre}`;
+        box.textContent = ` *RANKING SEMANAL (RECTA FINAL)*\n\n${lista.join("\n")}\n\n🔥 Total semana: ${total} | 📈 Incidencia: ${conv}%\n\n${cierre}`;
     }
 
     if (selector) selector.addEventListener("change", generarMensaje);
