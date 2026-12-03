@@ -469,3 +469,196 @@ button:active, .btn:active {
 .login-box a:hover, .auth-container a:hover {
   color: var(--accent);
 }
+
+/* ==========================================================================
+   LEADERBOARD INTUITIVO (BARRAS RELATIVAS + BRECHA + MARCADOR PERSONAL)
+   ========================================================================== */
+.ranking-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.9rem;
+}
+
+.ranking-header h2 {
+  margin-bottom: 0.1rem;
+}
+
+.ranking-header .subtitle {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.leaderboard-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.lb-row {
+  display: grid;
+  grid-template-columns: 32px 1fr auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.65rem 0.75rem;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.lb-row:hover {
+  background-color: var(--bg-elevated);
+}
+
+/* Destacar al líder actual */
+.lb-row.is-leader {
+  border-color: var(--accent-border);
+  background-color: rgba(16, 185, 129, 0.05);
+}
+
+/* Destacar tu propia fila */
+.lb-row.is-me {
+  border-color: #444444;
+  background-color: #161616;
+}
+
+.lb-rank {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rank-medal {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  font-size: 0.75rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.rank-1 {
+  background-color: var(--accent);
+  color: #000000;
+}
+
+.rank-2 {
+  background-color: #2a2a2a;
+  color: #ededed;
+  border: 1px solid #444444;
+}
+
+.rank-3 {
+  background-color: #1c1c1c;
+  color: #a3a3a3;
+  border: 1px solid #333333;
+}
+
+.rank-num {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.lb-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.lb-name-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.lb-name {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.me-tag {
+  display: inline-block;
+  margin-left: 0.35rem;
+  padding: 0.05rem 0.35rem;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  border-radius: 4px;
+  background-color: #262626;
+  color: #ededed;
+  border: 1px solid #3f3f3f;
+  vertical-align: middle;
+}
+
+.lb-gap {
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.lb-row.is-leader .lb-gap {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.lb-bar-track {
+  width: 100%;
+  height: 5px;
+  background-color: #1c1c1c;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.lb-bar-fill {
+  height: 100%;
+  background-color: #525252;
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
+
+.lb-row.is-leader .lb-bar-fill {
+  background-color: var(--accent);
+}
+
+.lb-row.is-me:not(.is-leader) .lb-bar-fill {
+  background-color: #a3a3a3;
+}
+
+.lb-score {
+  text-align: right;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.1;
+}
+
+.score-val {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.lb-row.is-leader .score-val {
+  color: var(--accent);
+}
+
+.score-unit {
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
