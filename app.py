@@ -151,7 +151,7 @@ def dashboard():
     semanas_disponibles = []
     for j_inicio in sorted(jueves_set, reverse=True):
         m_fin = j_inicio + timedelta(days=6)
-        num_sem = m_fin.isocalendar()[1]
+        num_sem = m_fin.isocalendar()[1] - 1
         es_actual = (j_inicio == semana_actual_inicio)
         etiqueta = f"Semana {num_sem} ({j_inicio.strftime('%d/%m')} - {m_fin.strftime('%d/%m')})"
         if es_actual:
