@@ -65,10 +65,10 @@
   <div class="ranking-header">
     <div>
       <h2>Ranking Semanal</h2>
-      <p class="subtitle">Ciclo operativo Jueves - MiÃ©rcoles</p>
+      <p class="subtitle">Ciclo operativo Jueves - Miercoles</p>
     </div>
     {% if ranking and ranking[0].ventas_semana > 0 %}
-      <span class="badge">LÃ­der: {{ ranking[0].ventas_semana }} u.</span>
+      <span class="badge">Lider: {{ ranking[0].ventas_semana }} u.</span>
     {% endif %}
   </div>
 
@@ -107,7 +107,7 @@
               {% elif r.ventas_semana == 0 %}
                 Sin ventas
               {% else %}
-                -{{ diff }} del 1Â°
+                -{{ diff }} del 1ro°
               {% endif %}
             </span>
           </div>
