@@ -213,6 +213,65 @@ Premio semanal: {{ concurso.recompensa_semanal if concurso else '' }}</textarea>
   {% endif %}
 </section>
 
+<!-- TABLA GENERAL DEL CONCURSO (TODAS LAS SEMANAS ACUMULADAS) -->
+<section class="card">
+  <div class="ranking-header">
+    <div>
+      <h2>Tabla General del Concurso</h2>
+      <p class="subtitle">Acumulado de todas las semanas (pasadas y actuales)</p>
+    </div>
+    <span class="badge">Total: {{ total_general }} u.</span>
+  </div>
+
+  {% set max_general = ranking_general[0].ventas_totales if (ranking_general and ranking_general[0].ventas_totales > 0) else 1 %}
+
+  <div class="leaderboard-list">
+    {% for g in ranking_general %}
+      {% set pct_g = ((g.ventas_totales / max_general) * 100) | round | int if g.ventas_totales > 0 else 0 %}
+      {% set diff_g = ranking_general[0].ventas_totales - g.ventas_totales %}
+      {% set es_lider_g = (loop.index == 1 and g.ventas_totales > 0) %}
+
+      <div class="lb-row {% if es_lider_g %}is-leader{% endif %}">
+        <div class="lb-rank">
+          {% if es_lider_g %}
+            <span class="rank-medal rank-1">1</span>
+          {% elif loop.index == 2 and g.ventas_totales > 0 %}
+            <span class="rank-medal rank-2">2</span>
+          {% elif loop.index == 3 and g.ventas_totales > 0 %}
+            <span class="rank-medal rank-3">3</span>
+          {% else %}
+            <span class="rank-num">{{ loop.index }}</span>
+          {% endif %}
+        </div>
+
+        <div class="lb-info">
+          <div class="lb-name-row">
+            <span class="lb-name">{{ g.nombre }}</span>
+            <span class="lb-gap">
+              {% if es_lider_g %}
+                Líder general
+              {% elif g.ventas_totales == 0 %}
+                Sin ventas
+              {% else %}
+                -{{ diff_g }} del 1°
+              {% endif %}
+            </span>
+          </div>
+
+          <div class="lb-bar-track">
+            <div class="lb-bar-fill" style="width: {{ pct_g }}%;"></div>
+          </div>
+        </div>
+
+        <div class="lb-score">
+          <span class="score-val">{{ g.ventas_totales }}</span>
+          <span class="score-unit">uds</span>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+
 <script>
 function copiarReporteWA() {
   const textarea = document.getElementById("whatsapp-report");
