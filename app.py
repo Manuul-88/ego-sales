@@ -1,5 +1,6 @@
 import os
-from datetime import date, timedelta
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 from functools import wraps
 from flask import Flask, render_template, request, redirect, url_for, session, flash
 import mysql.connector
@@ -24,6 +25,10 @@ def get_db():
     return mysql.connector.connect(**DB_CONFIG)
 
 
+def hoy_mexico():
+    return datetime.now(ZoneInfo("America/Mexico_City")).date()
+
+
 def login_required(f):
     @wraps(f)
     def decorated(*args, **kwargs):
@@ -42,6 +47,7 @@ def lider_required(f):
             return redirect(url_for("dashboard"))
         return f(*args, **kwargs)
     return decorated
+
 
 @app.route("/seed-equipo")
 def seed_equipo():
@@ -75,6 +81,7 @@ def seed_equipo():
     conn.close()
     flash("Plantilla operativa oficial cargada (15 participantes, clave: 123456).", "success")
     return redirect(url_for("login"))
+
 
 @app.route("/", methods=["GET", "POST"])
 @app.route("/login", methods=["GET", "POST"])
@@ -114,6 +121,7 @@ def logout():
     session.clear()
     return redirect(url_for("login"))
 
+
 @app.route("/dashboard")
 @login_required
 def dashboard():
@@ -123,10 +131,9 @@ def dashboard():
     cur.execute("SELECT * FROM concursos WHERE estado = 'Activo' LIMIT 1")
     concurso = cur.fetchone()
 
-    hoy = date.today()
+    hoy = hoy_mexico()
     dias_restantes = (concurso["fecha_fin"] - hoy).days if concurso else 0
 
-    # Inicio de semana operativa: Jueves (weekday == 3)
     dias_desde_jueves = (hoy.weekday() - 3) % 7
     inicio_semana = hoy - timedelta(days=dias_desde_jueves)
 
@@ -144,8 +151,8 @@ def dashboard():
 
     cur.execute("""
         SELECT COALESCE(SUM(asistencia_total), 0) AS asistencia
-        FROM jornadas WHERE id_concurso = %s
-    """, (concurso["id_concurso"],))
+        FROM jornadas WHERE id_concurso = %s AND fecha >= %s
+    """, (concurso["id_concurso"], inicio_semana))
     asistencia = cur.fetchone()["asistencia"]
 
     total_ventas_semana = sum(r["ventas_semana"] for r in ranking_semanal)
@@ -173,6 +180,7 @@ def dashboard():
         historial_premios=historial_premios
     )
 
+
 @app.route("/capturar", methods=["GET", "POST"])
 @lider_required
 def capturar():
@@ -185,8 +193,10 @@ def capturar():
     cur.execute("SELECT id_usuario, nombre, empleado_num FROM usuarios WHERE activo = 1 ORDER BY nombre ASC")
     empleados = cur.fetchall()
 
+    hoy_str = str(hoy_mexico())
+
     if request.method == "POST" and concurso:
-        fecha_op = request.form.get("fecha", str(date.today()))
+        fecha_op = request.form.get("fecha", hoy_str)
         asistencia = int(request.form.get("asistencia", 1))
 
         cur.execute("""
@@ -217,19 +227,20 @@ def capturar():
 
     cur.close()
     conn.close()
-    return render_template("capturar.html", concurso=concurso, empleados=empleados, hoy=str(date.today()))
+    return render_template("capturar.html", concurso=concurso, empleados=empleados, hoy=hoy_str)
+
 
 @app.route("/premiar-semana", methods=["POST"])
 @lider_required
 def premiar_semana():
-    etiqueta = request.form.get("etiqueta_semana", f"Semana {date.today().isocalendar()[1]}")
+    hoy = hoy_mexico()
+    etiqueta = request.form.get("etiqueta_semana", f"Semana {hoy.isocalendar()[1]}")
     conn = get_db()
     cur = conn.cursor(dictionary=True)
 
     cur.execute("SELECT * FROM concursos WHERE estado = 'Activo' LIMIT 1")
     concurso = cur.fetchone()
 
-    hoy = date.today()
     dias_desde_jueves = (hoy.weekday() - 3) % 7
     inicio_semana = hoy - timedelta(days=dias_desde_jueves)
 
