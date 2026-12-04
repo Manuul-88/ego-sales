@@ -140,7 +140,6 @@ def dashboard():
     dias_restantes = (concurso["fecha_fin"] - hoy).days if concurso else 0
     semana_actual_inicio = jueves_de_semana(hoy)
 
-    # Construir lista de todas las semanas operativas (Jueves a Miercoles)
     cur.execute("SELECT DISTINCT fecha FROM jornadas WHERE id_concurso = %s", (concurso["id_concurso"],))
     fechas_db = [row["fecha"] for row in cur.fetchall()]
 
@@ -162,7 +161,6 @@ def dashboard():
             "es_actual": es_actual
         })
 
-    # Semana seleccionada por parametro ?semana=YYYY-MM-DD (por defecto la actual)
     semana_param = request.args.get("semana")
     inicio_seleccionado = semana_actual_inicio
     if semana_param:
@@ -287,7 +285,7 @@ def premiar_semana():
         inicio_semana = jueves_de_semana(hoy)
     fin_semana = inicio_semana + timedelta(days=6)
 
-    etiqueta = request.form.get("etiqueta_semana", f"Semana {fin_semana.isocalendar()[1]}")
+    etiqueta = request.form.get("etiqueta_semana", f"Semana {fin_semana.isocalendar()[1] - 1}")
 
     cur.execute("""
         SELECT u.id_usuario, u.nombre, COALESCE(SUM(rv.cantidad_vendida), 0) AS ventas_semana
