@@ -154,7 +154,7 @@ def dashboard():
         es_actual = (j_inicio == semana_actual_inicio)
         etiqueta = f"Semana {num_sem} ({j_inicio.strftime('%d/%m')} - {m_fin.strftime('%d/%m')})"
         if es_actual:
-            etiqueta += " • Actual"
+            etiqueta += " â€¢ Actual"
         semanas_disponibles.append({
             "valor": str(j_inicio),
             "etiqueta": etiqueta,
@@ -175,9 +175,12 @@ def dashboard():
     cur.execute("""
         SELECT u.id_usuario, u.nombre, COALESCE(SUM(rv.cantidad_vendida), 0) AS ventas_semana
         FROM usuarios u
-        LEFT JOIN registros_venta rv ON u.id_usuario = rv.id_usuario
-        LEFT JOIN jornadas j ON rv.id_jornada = j.id_jornada 
-            AND j.id_concurso = %s AND j.fecha BETWEEN %s AND %s
+        LEFT JOIN (
+            SELECT rv.id_usuario, rv.cantidad_vendida
+            FROM registros_venta rv
+            JOIN jornadas j ON rv.id_jornada = j.id_jornada
+            WHERE j.id_concurso = %s AND j.fecha BETWEEN %s AND %s
+        ) rv ON u.id_usuario = rv.id_usuario
         WHERE u.activo = 1
         GROUP BY u.id_usuario, u.nombre
         ORDER BY ventas_semana DESC, u.nombre ASC
