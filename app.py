@@ -154,7 +154,7 @@ def dashboard():
         es_actual = (j_inicio == semana_actual_inicio)
         etiqueta = f"Semana {num_sem} ({j_inicio.strftime('%d/%m')} - {m_fin.strftime('%d/%m')})"
         if es_actual:
-            etiqueta += " ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¢ Actual"
+            etiqueta += " - Actual"
         semanas_disponibles.append({
             "valor": str(j_inicio),
             "etiqueta": etiqueta,
@@ -188,12 +188,6 @@ def dashboard():
     ranking_semanal = cur.fetchall()
 
     cur.execute("""
-        SELECT COALESCE(SUM(asistencia_total), 0) AS asistencia
-        FROM jornadas WHERE id_concurso = %s AND fecha BETWEEN %s AND %s
-    """, (concurso["id_concurso"], inicio_seleccionado, fin_seleccionado))
-    asistencia = cur.fetchone()["asistencia"]
-
-    cur.execute("""
         SELECT u.id_usuario, u.nombre, COALESCE(SUM(rv.cantidad_vendida), 0) AS ventas_totales
         FROM usuarios u
         LEFT JOIN (
@@ -207,6 +201,28 @@ def dashboard():
         ORDER BY ventas_totales DESC, u.nombre ASC
     """, (concurso["id_concurso"],))
     ranking_general = cur.fetchall()
+
+    cur.execute("""
+        SELECT u.id_usuario, u.nombre, COALESCE(SUM(rv.cantidad_vendida), 0) AS ventas_dia
+        FROM usuarios u
+        LEFT JOIN (
+            SELECT rv.id_usuario, rv.cantidad_vendida
+            FROM registros_venta rv
+            JOIN jornadas j ON rv.id_jornada = j.id_jornada
+            WHERE j.id_concurso = %s AND j.fecha = %s
+        ) rv ON u.id_usuario = rv.id_usuario
+        WHERE u.activo = 1
+        GROUP BY u.id_usuario, u.nombre
+        ORDER BY ventas_dia DESC, u.nombre ASC
+    """, (concurso["id_concurso"], hoy))
+    ranking_dia = cur.fetchall()
+    total_ventas_dia = sum(r["ventas_dia"] for r in ranking_dia)
+
+    cur.execute("""
+        SELECT COALESCE(SUM(asistencia_total), 0) AS asistencia
+        FROM jornadas WHERE id_concurso = %s AND fecha BETWEEN %s AND %s
+    """, (concurso["id_concurso"], inicio_seleccionado, fin_seleccionado))
+    asistencia = cur.fetchone()["asistencia"]
 
     total_ventas_semana = sum(r["ventas_semana"] for r in ranking_semanal)
     total_ventas_general = sum(r["ventas_totales"] for r in ranking_general)
@@ -234,12 +250,12 @@ def dashboard():
         asistencia=asistencia,
         conversion=conversion,
         historial_premios=historial_premios,
-        ranking_dia=ranking_dia,
-        total_dia=total_ventas_dia,
-        fecha_corte=str(hoy),
         semanas_disponibles=semanas_disponibles,
         semana_seleccionada=str(inicio_seleccionado),
-        es_semana_actual=es_semana_actual
+        es_semana_actual=es_semana_actual,
+        ranking_dia=ranking_dia,
+        total_dia=total_ventas_dia,
+        fecha_corte=str(hoy)
     )
 
 
