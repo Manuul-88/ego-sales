@@ -154,7 +154,7 @@ def dashboard():
         es_actual = (j_inicio == semana_actual_inicio)
         etiqueta = f"Semana {num_sem} ({j_inicio.strftime('%d/%m')} - {m_fin.strftime('%d/%m')})"
         if es_actual:
-            etiqueta += " Ã¢â‚¬Â¢ Actual"
+            etiqueta += " ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¢ Actual"
         semanas_disponibles.append({
             "valor": str(j_inicio),
             "etiqueta": etiqueta,
@@ -234,6 +234,9 @@ def dashboard():
         asistencia=asistencia,
         conversion=conversion,
         historial_premios=historial_premios,
+        ranking_dia=ranking_dia,
+        total_dia=total_ventas_dia,
+        fecha_corte=str(hoy),
         semanas_disponibles=semanas_disponibles,
         semana_seleccionada=str(inicio_seleccionado),
         es_semana_actual=es_semana_actual

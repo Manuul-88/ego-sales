@@ -55,20 +55,20 @@
     <span class="kpi-value">{{ asistencia }}</span>
   </div>
   <div class="kpi-card">
-    <span class="kpi-label">Conversión</span>
+    <span class="kpi-label">ConversiÃ³n</span>
     <span class="kpi-value">{{ conversion }}%</span>
   </div>
 </section>
 
-<!-- RANKING SEMANAL INTUITIVO (JUEVES A MIÉRCOLES) -->
+<!-- RANKING SEMANAL INTUITIVO (JUEVES A MIÃ‰RCOLES) -->
 <section class="card">
   <div class="ranking-header">
     <div>
       <h2>Ranking Semanal</h2>
-      <p class="subtitle">Ciclo operativo Jueves - Miércoles</p>
+      <p class="subtitle">Ciclo operativo Jueves - MiÃ©rcoles</p>
     </div>
     {% if ranking and ranking[0].ventas_semana > 0 %}
-      <span class="badge">Líder: {{ ranking[0].ventas_semana }} u.</span>
+      <span class="badge">LÃ­der: {{ ranking[0].ventas_semana }} u.</span>
     {% endif %}
   </div>
 
@@ -107,7 +107,7 @@
               {% elif r.ventas_semana == 0 %}
                 Sin ventas
               {% else %}
-                -{{ diff }} del 1°
+                -{{ diff }} del 1Â°
               {% endif %}
             </span>
           </div>
@@ -126,7 +126,7 @@
   </div>
 </section>
 
-<!-- REPORTE RÁPIDO PARA WHATSAPP -->
+<!-- REPORTE RÃPIDO PARA WHATSAPP -->
 <section class="card">
   <div class="ranking-header">
     <div>
@@ -136,18 +136,16 @@
   </div>
 
   <div class="form-group">
-    <textarea id="whatsapp-report" rows="9" readonly>*REPORTE OPERATIVO EGO-SALES*
-Concurso: {{ concurso.nombre if concurso else 'Activo' }}
-Acumulado semanal: {{ total_ventas }} uds | Recta final: {{ dias_restantes }} días
+    <textarea id="whatsapp-report" rows="10" readonly>Buenas noches, equipo. 🍬
+Corte del día ({{ fecha_corte }}):
 
-*TOP VENTAS (JUE - MIÉ):*
-{% for r in ranking if r.ventas_semana > 0 -%}
-{% if loop.index == 1 %}1°{% elif loop.index == 2 %}2°{% elif loop.index == 3 %}3°{% else %}•{% endif %} {{ r.nombre }}: {{ r.ventas_semana }} uds
+{% for r in ranking_dia if r.ventas_dia > 0 -%}
+{% if loop.index == 1 %}🥇{% elif loop.index == 2 %}🥈{% elif loop.index == 3 %}🥉{% else %}🏅{% endif %} {{ r.nombre }}: {{ r.ventas_dia }}
 {% endfor -%}
-{% if total_ventas == 0 -%}
-Aún sin ventas registradas en la semana.
+{% if total_dia == 0 -%}
+Aún sin ventas registradas hoy.
 {% endif %}
-Premio semanal: {{ concurso.recompensa_semanal if concurso else '' }}</textarea>
+Total de hoy: {{ total_dia }} vasos. ¡Sigamos empujando el consumo por asistente! 💪</textarea>
   </div>
 
   <button type="button" class="btn-secondary" id="btn-copy-wa" onclick="copiarReporteWA()">
@@ -155,7 +153,7 @@ Premio semanal: {{ concurso.recompensa_semanal if concurso else '' }}</textarea>
   </button>
 </section>
 
-<!-- CIERRE SEMANAL Y PREMIACIÓN (EXCLUSIVO ROL LÍDER) -->
+<!-- CIERRE SEMANAL Y PREMIACIÃ“N (EXCLUSIVO ROL LÃDER) -->
 {% if session.get('rol') == 'Lider' %}
 <section class="card" style="border-color: var(--border-strong);">
   <div class="ranking-header">
@@ -163,7 +161,7 @@ Premio semanal: {{ concurso.recompensa_semanal if concurso else '' }}</textarea>
       <h2>Cerrar Semana y Premiar</h2>
       <p class="subtitle">Registra oficialmente al primer lugar de la semana seleccionada</p>
     </div>
-    <span class="badge">SOLO LÍDER</span>
+    <span class="badge">SOLO LÃDER</span>
   </div>
 
   <form method="POST" action="{{ url_for('premiar_semana') }}">
@@ -208,7 +206,7 @@ Premio semanal: {{ concurso.recompensa_semanal if concurso else '' }}</textarea>
     </table>
   </div>
   {% else %}
-    <p style="font-size: 0.85rem;">Aún no se han cerrado semanas en este concurso.</p>
+    <p style="font-size: 0.85rem;">AÃºn no se han cerrado semanas en este concurso.</p>
   {% endif %}
 </section>
 
@@ -248,11 +246,11 @@ Premio semanal: {{ concurso.recompensa_semanal if concurso else '' }}</textarea>
             <span class="lb-name">{{ g.nombre }}</span>
             <span class="lb-gap">
               {% if es_lider_g %}
-                Líder general
+                LÃ­der general
               {% elif g.ventas_totales == 0 %}
                 Sin ventas
               {% else %}
-                -{{ diff_g }} del 1°
+                -{{ diff_g }} del 1Â°
               {% endif %}
             </span>
           </div>
