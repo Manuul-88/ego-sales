@@ -475,12 +475,6 @@ button:active, .btn:active {
   background-color: rgba(16, 185, 129, 0.05);
 }
 
-/* Destacar tu propia fila */
-.lb-row.is-me {
-  border-color: #444444;
-  background-color: #161616;
-}
-
 .lb-rank {
   display: flex;
   align-items: center;
