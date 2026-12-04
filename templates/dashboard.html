@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
 {% block content %}
-
+<!-- BANNER DE CONCURSO ACTIVO -->
 {% if concurso %}
 <section class="contest-banner">
   <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
@@ -11,13 +11,36 @@
     </span>
   </div>
   <h1 style="margin-top: 0.25rem;">{{ concurso.nombre }}</h1>
+  {% if concurso.producto_meta %}
+  <p style="font-size: 0.85rem; color: var(--text-secondary);">
+    Producto meta: <strong style="color: var(--text-primary);">{{ concurso.producto_meta }}</strong>
+  </p>
+  {% endif %}
   <p style="font-size: 0.85rem; color: var(--text-primary);">
     Premio semanal: <strong style="color: var(--accent);">{{ concurso.recompensa_semanal }}</strong>
   </p>
 </section>
 {% endif %}
 
+<!-- SELECTOR DE SEMANA (HISTORIAL SEMANAL JUEVES - MIERCOLES) -->
+<section class="card" style="padding: 0.85rem 1rem;">
+  <form method="GET" action="{{ url_for('dashboard') }}" style="margin: 0;">
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+      <label for="semana-select" style="margin: 0; font-size: 0.78rem; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.04em;">
+        Ciclo Semanal:
+      </label>
+      <select id="semana-select" name="semana" onchange="this.form.submit()" style="flex: 1; min-width: 210px; margin: 0;">
+        {% for s in semanas_disponibles %}
+          <option value="{{ s.valor }}" {% if s.valor == semana_seleccionada %}selected{% endif %}>
+            {{ s.etiqueta }}
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+  </form>
+</section>
 
+<!-- INDICADORES CLAVE (KPIs) -->
 <section class="kpi-grid">
   <div class="kpi-card highlight">
     <span class="kpi-label">Ventas Semana</span>
@@ -37,11 +60,12 @@
   </div>
 </section>
 
+<!-- RANKING SEMANAL INTUITIVO (JUEVES A MIÉRCOLES) -->
 <section class="card">
   <div class="ranking-header">
     <div>
       <h2>Ranking Semanal</h2>
-      <p class="subtitle">Ciclo operativo Jueves – Miércoles</p>
+      <p class="subtitle">Ciclo operativo Jueves - Miércoles</p>
     </div>
     {% if ranking and ranking[0].ventas_semana > 0 %}
       <span class="badge">Líder: {{ ranking[0].ventas_semana }} u.</span>
@@ -52,14 +76,16 @@
 
   <div class="leaderboard-list">
     {% for r in ranking %}
-      {% set pct = ((r.ventas_semana / max_ventas) * 100) | round | int %}
+      {% set pct = ((r.ventas_semana / max_ventas) * 100) | round | int if r.ventas_semana > 0 else 0 %}
       {% set diff = ranking[0].ventas_semana - r.ventas_semana %}
       {% set es_yo = (r.id_usuario == session.get('user_id')) %}
+      {% set es_lider = (loop.index == 1 and r.ventas_semana > 0) %}
+      {% set row_class = 'lb-row' ~ (' is-leader' if es_lider else '') ~ (' is-me' if es_yo else '') %}
+      {% set bar_style = 'width: ' ~ pct ~ '%;' %}
 
-      <div class="lb-row {% if loop.index == 1 and r.ventas_semana > 0 %}is-leader{% endif %} {% if es_yo %}is-me{% endif %}">
-   
+      <div class="{{ row_class }}">
         <div class="lb-rank">
-          {% if loop.index == 1 and r.ventas_semana > 0 %}
+          {% if es_lider %}
             <span class="rank-medal rank-1">1</span>
           {% elif loop.index == 2 and r.ventas_semana > 0 %}
             <span class="rank-medal rank-2">2</span>
@@ -74,9 +100,10 @@
           <div class="lb-name-row">
             <span class="lb-name">
               {{ r.nombre }}
+              {% if es_yo %}<span class="me-tag">TÚ</span>{% endif %}
             </span>
             <span class="lb-gap">
-              {% if loop.index == 1 and r.ventas_semana > 0 %}
+              {% if es_lider %}
                 En cabeza
               {% elif r.ventas_semana == 0 %}
                 Sin ventas
@@ -87,7 +114,7 @@
           </div>
 
           <div class="lb-bar-track">
-            <div class="lb-bar-fill" style="width: {{ pct if r.ventas_semana > 0 else 0 }}%;"></div>
+            <div class="lb-bar-fill" style="{{ bar_style }}"></div>
           </div>
         </div>
 
@@ -95,12 +122,12 @@
           <span class="score-val">{{ r.ventas_semana }}</span>
           <span class="score-unit">uds</span>
         </div>
-
       </div>
     {% endfor %}
   </div>
 </section>
 
+<!-- REPORTE RÁPIDO PARA WHATSAPP -->
 <section class="card">
   <div class="ranking-header">
     <div>
@@ -116,7 +143,7 @@ Acumulado semanal: {{ total_ventas }} uds | Recta final: {{ dias_restantes }} d�
 
 *TOP VENTAS (JUE - MIÉ):*
 {% for r in ranking if r.ventas_semana > 0 -%}
-{% if loop.index == 1 %}🥇{% elif loop.index == 2 %}🥈{% elif loop.index == 3 %}🥉{% else %}•{% endif %} {{ r.nombre }}: {{ r.ventas_semana }} uds
+{% if loop.index == 1 %}1°{% elif loop.index == 2 %}2°{% elif loop.index == 3 %}3°{% else %}•{% endif %} {{ r.nombre }}: {{ r.ventas_semana }} uds
 {% endfor -%}
 {% if total_ventas == 0 -%}
 Aún sin ventas registradas en la semana.
@@ -129,31 +156,34 @@ Premio semanal: {{ concurso.recompensa_semanal if concurso else '' }}</textarea>
   </button>
 </section>
 
+<!-- CIERRE SEMANAL Y PREMIACIÓN (EXCLUSIVO ROL LÍDER) -->
 {% if session.get('rol') == 'Lider' %}
 <section class="card" style="border-color: var(--border-strong);">
   <div class="ranking-header">
     <div>
       <h2>Cerrar Semana y Premiar</h2>
-      <p class="subtitle">Registra oficialmente al primer lugar de la semana</p>
+      <p class="subtitle">Registra oficialmente al primer lugar de la semana seleccionada</p>
     </div>
     <span class="badge">SOLO LÍDER</span>
   </div>
 
   <form method="POST" action="{{ url_for('premiar_semana') }}">
+    <input type="hidden" name="semana_inicio" value="{{ semana_seleccionada }}">
     <div class="form-group">
       <label for="etiqueta_semana">Identificador de la Semana</label>
-      <input type="text" id="etiqueta_semana" name="etiqueta_semana" placeholder="Ej. Semana 1 - Diciembre" required>
+      <input type="text" id="etiqueta_semana" name="etiqueta_semana" placeholder="Ej. Semana 48 (26 Nov - 02 Dic)" required>
     </div>
     <button type="submit">Otorgar Premio Semanal</button>
   </form>
 </section>
 {% endif %}
 
+<!-- HISTORIAL DE GANADORES SEMANALES -->
 <section class="card">
   <div class="ranking-header">
     <div>
       <h2>Historial de Ganadores</h2>
-      <p class="subtitle">Últimos 5 cierres semanales</p>
+      <p class="subtitle">Cuadro de honor semanal</p>
     </div>
   </div>
 

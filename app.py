@@ -1,5 +1,5 @@
 import os
-from datetime import datetime, timedelta
+from datetime import datetime, date, timedelta
 from zoneinfo import ZoneInfo
 from functools import wraps
 from flask import Flask, render_template, request, redirect, url_for, session, flash
@@ -27,6 +27,11 @@ def get_db():
 
 def hoy_mexico():
     return datetime.now(ZoneInfo("America/Mexico_City")).date()
+
+
+def jueves_de_semana(fecha_obj):
+    dias_desde_jueves = (fecha_obj.weekday() - 3) % 7
+    return fecha_obj - timedelta(days=dias_desde_jueves)
 
 
 def login_required(f):
@@ -133,26 +138,58 @@ def dashboard():
 
     hoy = hoy_mexico()
     dias_restantes = (concurso["fecha_fin"] - hoy).days if concurso else 0
+    semana_actual_inicio = jueves_de_semana(hoy)
 
-    dias_desde_jueves = (hoy.weekday() - 3) % 7
-    inicio_semana = hoy - timedelta(days=dias_desde_jueves)
+    # Construir lista de todas las semanas operativas (Jueves a Miercoles)
+    cur.execute("SELECT DISTINCT fecha FROM jornadas WHERE id_concurso = %s", (concurso["id_concurso"],))
+    fechas_db = [row["fecha"] for row in cur.fetchall()]
+
+    jueves_set = {semana_actual_inicio}
+    for f in fechas_db:
+        jueves_set.add(jueves_de_semana(f))
+
+    semanas_disponibles = []
+    for j_inicio in sorted(jueves_set, reverse=True):
+        m_fin = j_inicio + timedelta(days=6)
+        num_sem = m_fin.isocalendar()[1]
+        es_actual = (j_inicio == semana_actual_inicio)
+        etiqueta = f"Semana {num_sem} ({j_inicio.strftime('%d/%m')} - {m_fin.strftime('%d/%m')})"
+        if es_actual:
+            etiqueta += " • Actual"
+        semanas_disponibles.append({
+            "valor": str(j_inicio),
+            "etiqueta": etiqueta,
+            "es_actual": es_actual
+        })
+
+    # Semana seleccionada por parametro ?semana=YYYY-MM-DD (por defecto la actual)
+    semana_param = request.args.get("semana")
+    inicio_seleccionado = semana_actual_inicio
+    if semana_param:
+        try:
+            inicio_seleccionado = date.fromisoformat(semana_param)
+        except ValueError:
+            inicio_seleccionado = semana_actual_inicio
+
+    fin_seleccionado = inicio_seleccionado + timedelta(days=6)
+    es_semana_actual = (inicio_seleccionado == semana_actual_inicio)
 
     cur.execute("""
         SELECT u.id_usuario, u.nombre, COALESCE(SUM(rv.cantidad_vendida), 0) AS ventas_semana
         FROM usuarios u
         LEFT JOIN registros_venta rv ON u.id_usuario = rv.id_usuario
         LEFT JOIN jornadas j ON rv.id_jornada = j.id_jornada 
-            AND j.id_concurso = %s AND j.fecha >= %s
+            AND j.id_concurso = %s AND j.fecha BETWEEN %s AND %s
         WHERE u.activo = 1
         GROUP BY u.id_usuario, u.nombre
         ORDER BY ventas_semana DESC, u.nombre ASC
-    """, (concurso["id_concurso"], inicio_semana))
+    """, (concurso["id_concurso"], inicio_seleccionado, fin_seleccionado))
     ranking_semanal = cur.fetchall()
 
     cur.execute("""
         SELECT COALESCE(SUM(asistencia_total), 0) AS asistencia
-        FROM jornadas WHERE id_concurso = %s AND fecha >= %s
-    """, (concurso["id_concurso"], inicio_semana))
+        FROM jornadas WHERE id_concurso = %s AND fecha BETWEEN %s AND %s
+    """, (concurso["id_concurso"], inicio_seleccionado, fin_seleccionado))
     asistencia = cur.fetchone()["asistencia"]
 
     total_ventas_semana = sum(r["ventas_semana"] for r in ranking_semanal)
@@ -162,7 +199,7 @@ def dashboard():
         SELECT rs.*, u.nombre AS ganador 
         FROM recompensas_semanales rs
         JOIN usuarios u ON rs.id_usuario_ganador = u.id_usuario
-        ORDER BY rs.fecha_cierre DESC LIMIT 5
+        ORDER BY rs.fecha_cierre DESC LIMIT 10
     """)
     historial_premios = cur.fetchall()
 
@@ -177,7 +214,10 @@ def dashboard():
         total_ventas=total_ventas_semana,
         asistencia=asistencia,
         conversion=conversion,
-        historial_premios=historial_premios
+        historial_premios=historial_premios,
+        semanas_disponibles=semanas_disponibles,
+        semana_seleccionada=str(inicio_seleccionado),
+        es_semana_actual=es_semana_actual
     )
 
 
@@ -234,25 +274,30 @@ def capturar():
 @lider_required
 def premiar_semana():
     hoy = hoy_mexico()
-    etiqueta = request.form.get("etiqueta_semana", f"Semana {hoy.isocalendar()[1]}")
     conn = get_db()
     cur = conn.cursor(dictionary=True)
 
     cur.execute("SELECT * FROM concursos WHERE estado = 'Activo' LIMIT 1")
     concurso = cur.fetchone()
 
-    dias_desde_jueves = (hoy.weekday() - 3) % 7
-    inicio_semana = hoy - timedelta(days=dias_desde_jueves)
+    semana_param = request.form.get("semana_inicio")
+    if semana_param:
+        inicio_semana = date.fromisoformat(semana_param)
+    else:
+        inicio_semana = jueves_de_semana(hoy)
+    fin_semana = inicio_semana + timedelta(days=6)
+
+    etiqueta = request.form.get("etiqueta_semana", f"Semana {fin_semana.isocalendar()[1]}")
 
     cur.execute("""
         SELECT u.id_usuario, u.nombre, COALESCE(SUM(rv.cantidad_vendida), 0) AS ventas_semana
         FROM usuarios u
         JOIN registros_venta rv ON u.id_usuario = rv.id_usuario
         JOIN jornadas j ON rv.id_jornada = j.id_jornada
-        WHERE j.id_concurso = %s AND j.fecha >= %s
+        WHERE j.id_concurso = %s AND j.fecha BETWEEN %s AND %s
         GROUP BY u.id_usuario, u.nombre
         ORDER BY ventas_semana DESC LIMIT 1
-    """, (concurso["id_concurso"], inicio_semana))
+    """, (concurso["id_concurso"], inicio_semana, fin_semana))
     ganador = cur.fetchone()
 
     if ganador and ganador["ventas_semana"] > 0:
@@ -270,11 +315,11 @@ def premiar_semana():
         conn.commit()
         flash(f"Premio semanal otorgado a {ganador['nombre']} con {ganador['ventas_semana']} ventas!", "success")
     else:
-        flash("Aun no hay ventas registradas esta semana para premiar.", "warning")
+        flash("Aun no hay ventas registradas en esa semana para premiar.", "warning")
 
     cur.close()
     conn.close()
-    return redirect(url_for("dashboard"))
+    return redirect(url_for("dashboard", semana=str(inicio_semana)))
 
 
 @app.route("/usuarios", methods=["GET", "POST"])
