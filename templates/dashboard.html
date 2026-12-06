@@ -104,7 +104,7 @@
               {% elif r.ventas_semana == 0 %}
                 Sin ventas
               {% else %}
-                -{{ diff }} del 1roÂ°
+                -{{ diff }} del 1ro°
               {% endif %}
             </span>
           </div>
@@ -132,7 +132,7 @@
   </div>
 
   <div class="form-group">
-    <textarea id="whatsapp-report" rows="10" readonly>Buenas noches, equipo. ðŸ¬
+    <textarea id="whatsapp-report" rows="10" readonly>Buenas noches, equipo.
 Corte del dia ({{ fecha_corte }}):
 
 {% for r in ranking_dia if r.ventas_dia > 0 -%}
@@ -170,7 +170,6 @@ Total de hoy: {{ total_dia }} vasos.¡Sigamos empujando el consumo por asistente
 </section>
 {% endif %}
 
-<!-- HISTORIAL DE GANADORES SEMANALES -->
 <section class="card">
   <div class="ranking-header">
     <div>
@@ -244,7 +243,7 @@ Total de hoy: {{ total_dia }} vasos.¡Sigamos empujando el consumo por asistente
               {% elif g.ventas_totales == 0 %}
                 Sin ventas
               {% else %}
-                -{{ diff_g }} del 1Â°
+                -{{ diff_g }} del 1°
               {% endif %}
             </span>
           </div>
