@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
 {% block content %}
-<!-- BANNER DE CONCURSO ACTIVO -->
+
 {% if concurso %}
 <section class="contest-banner">
   <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
@@ -22,7 +22,6 @@
 </section>
 {% endif %}
 
-<!-- SELECTOR DE SEMANA (HISTORIAL SEMANAL JUEVES - MIERCOLES) -->
 <section class="card" style="padding: 0.85rem 1rem;">
   <form method="GET" action="{{ url_for('dashboard') }}" style="margin: 0;">
     <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
@@ -40,7 +39,6 @@
   </form>
 </section>
 
-<!-- INDICADORES CLAVE (KPIs) -->
 <section class="kpi-grid">
   <div class="kpi-card highlight">
     <span class="kpi-label">Ventas Semana</span>
@@ -60,7 +58,6 @@
   </div>
 </section>
 
-<!-- RANKING SEMANAL INTUITIVO (JUEVES A MIÃƒâ€°RCOLES) -->
 <section class="card">
   <div class="ranking-header">
     <div>
@@ -126,7 +123,6 @@
   </div>
 </section>
 
-<!-- REPORTE RÃƒÂPIDO PARA WHATSAPP -->
 <section class="card">
   <div class="ranking-header">
     <div>
@@ -137,15 +133,15 @@
 
   <div class="form-group">
     <textarea id="whatsapp-report" rows="10" readonly>Buenas noches, equipo. ðŸ¬
-Corte del dÃ­a ({{ fecha_corte }}):
+Corte del dia ({{ fecha_corte }}):
 
 {% for r in ranking_dia if r.ventas_dia > 0 -%}
-{% if loop.index == 1 %}ðŸ¥‡{% elif loop.index == 2 %}ðŸ¥ˆ{% elif loop.index == 3 %}ðŸ¥‰{% else %}ðŸ…{% endif %} {{ r.nombre }}: {{ r.ventas_dia }}
+{% if loop.index == 1 %}{% elif loop.index == 2 %}{% elif loop.index == 3 %}{% else %}{% endif %} {{ r.nombre }}: {{ r.ventas_dia }}
 {% endfor -%}
 {% if total_dia == 0 -%}
 AÃºn sin ventas registradas hoy.
 {% endif %}
-Total de hoy: {{ total_dia }} vasos. Â¡Sigamos empujando el consumo por asistente! ðŸ’ª</textarea>
+Total de hoy: {{ total_dia }} vasos.¡Sigamos empujando el consumo por asistente! </textarea>
   </div>
 
   <button type="button" class="btn-secondary" id="btn-copy-wa" onclick="copiarReporteWA()">
@@ -153,7 +149,6 @@ Total de hoy: {{ total_dia }} vasos. Â¡Sigamos empujando el consumo por asiste
   </button>
 </section>
 
-<!-- CIERRE SEMANAL Y PREMIACIÃƒâ€œN (EXCLUSIVO ROL LÃƒÂDER) -->
 {% if session.get('rol') == 'Lider' %}
 <section class="card" style="border-color: var(--border-strong);">
   <div class="ranking-header">
@@ -161,7 +156,7 @@ Total de hoy: {{ total_dia }} vasos. Â¡Sigamos empujando el consumo por asiste
       <h2>Cerrar Semana y Premiar</h2>
       <p class="subtitle">Registra oficialmente al primer lugar de la semana seleccionada</p>
     </div>
-    <span class="badge">SOLO LÃƒÂDER</span>
+    <span class="badge">SOLO LIDER</span>
   </div>
 
   <form method="POST" action="{{ url_for('premiar_semana') }}">
@@ -206,11 +201,10 @@ Total de hoy: {{ total_dia }} vasos. Â¡Sigamos empujando el consumo por asiste
     </table>
   </div>
   {% else %}
-    <p style="font-size: 0.85rem;">AÃƒÂºn no se han cerrado semanas en este concurso.</p>
+    <p style="font-size: 0.85rem;">ºn no se han cerrado semanas en este concurso.</p>
   {% endif %}
 </section>
 
-<!-- TABLA GENERAL DEL CONCURSO (TODAS LAS SEMANAS ACUMULADAS) -->
 <section class="card">
   <div class="ranking-header">
     <div>
