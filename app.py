@@ -88,7 +88,9 @@ def seed_equipo():
     return redirect(url_for("login"))
 
 
-@app.route("/", methods=["GET", "POST"])
+@app.route("/")
+def index():
+    return redirect(url_for("dashboard"))
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if "user_id" in session:
@@ -128,7 +130,6 @@ def logout():
 
 
 @app.route("/dashboard")
-@login_required
 def dashboard():
     conn = get_db()
     cur = conn.cursor(dictionary=True)

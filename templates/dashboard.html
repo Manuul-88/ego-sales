@@ -60,7 +60,7 @@
   </div>
 </section>
 
-<!-- RANKING SEMANAL INTUITIVO (JUEVES A MIÃ‰RCOLES) -->
+<!-- RANKING SEMANAL INTUITIVO (JUEVES A MIÃƒâ€°RCOLES) -->
 <section class="card">
   <div class="ranking-header">
     <div>
@@ -107,7 +107,7 @@
               {% elif r.ventas_semana == 0 %}
                 Sin ventas
               {% else %}
-                -{{ diff }} del 1ro°
+                -{{ diff }} del 1roÂ°
               {% endif %}
             </span>
           </div>
@@ -126,7 +126,7 @@
   </div>
 </section>
 
-<!-- REPORTE RÃPIDO PARA WHATSAPP -->
+<!-- REPORTE RÃƒÂPIDO PARA WHATSAPP -->
 <section class="card">
   <div class="ranking-header">
     <div>
@@ -136,16 +136,16 @@
   </div>
 
   <div class="form-group">
-    <textarea id="whatsapp-report" rows="10" readonly>Buenas noches, equipo. 🍬
-Corte del día ({{ fecha_corte }}):
+    <textarea id="whatsapp-report" rows="10" readonly>Buenas noches, equipo. ðŸ¬
+Corte del dÃ­a ({{ fecha_corte }}):
 
 {% for r in ranking_dia if r.ventas_dia > 0 -%}
-{% if loop.index == 1 %}🥇{% elif loop.index == 2 %}🥈{% elif loop.index == 3 %}🥉{% else %}🏅{% endif %} {{ r.nombre }}: {{ r.ventas_dia }}
+{% if loop.index == 1 %}ðŸ¥‡{% elif loop.index == 2 %}ðŸ¥ˆ{% elif loop.index == 3 %}ðŸ¥‰{% else %}ðŸ…{% endif %} {{ r.nombre }}: {{ r.ventas_dia }}
 {% endfor -%}
 {% if total_dia == 0 -%}
-Aún sin ventas registradas hoy.
+AÃºn sin ventas registradas hoy.
 {% endif %}
-Total de hoy: {{ total_dia }} vasos. ¡Sigamos empujando el consumo por asistente! 💪</textarea>
+Total de hoy: {{ total_dia }} vasos. Â¡Sigamos empujando el consumo por asistente! ðŸ’ª</textarea>
   </div>
 
   <button type="button" class="btn-secondary" id="btn-copy-wa" onclick="copiarReporteWA()">
@@ -153,7 +153,7 @@ Total de hoy: {{ total_dia }} vasos. ¡Sigamos empujando el consumo por asistent
   </button>
 </section>
 
-<!-- CIERRE SEMANAL Y PREMIACIÃ“N (EXCLUSIVO ROL LÃDER) -->
+<!-- CIERRE SEMANAL Y PREMIACIÃƒâ€œN (EXCLUSIVO ROL LÃƒÂDER) -->
 {% if session.get('rol') == 'Lider' %}
 <section class="card" style="border-color: var(--border-strong);">
   <div class="ranking-header">
@@ -161,7 +161,7 @@ Total de hoy: {{ total_dia }} vasos. ¡Sigamos empujando el consumo por asistent
       <h2>Cerrar Semana y Premiar</h2>
       <p class="subtitle">Registra oficialmente al primer lugar de la semana seleccionada</p>
     </div>
-    <span class="badge">SOLO LÃDER</span>
+    <span class="badge">SOLO LÃƒÂDER</span>
   </div>
 
   <form method="POST" action="{{ url_for('premiar_semana') }}">
@@ -206,7 +206,7 @@ Total de hoy: {{ total_dia }} vasos. ¡Sigamos empujando el consumo por asistent
     </table>
   </div>
   {% else %}
-    <p style="font-size: 0.85rem;">AÃºn no se han cerrado semanas en este concurso.</p>
+    <p style="font-size: 0.85rem;">AÃƒÂºn no se han cerrado semanas en este concurso.</p>
   {% endif %}
 </section>
 
@@ -250,7 +250,7 @@ Total de hoy: {{ total_dia }} vasos. ¡Sigamos empujando el consumo por asistent
               {% elif g.ventas_totales == 0 %}
                 Sin ventas
               {% else %}
-                -{{ diff_g }} del 1°
+                -{{ diff_g }} del 1Â°
               {% endif %}
             </span>
           </div>
