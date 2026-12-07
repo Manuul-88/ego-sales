@@ -104,7 +104,7 @@
               {% elif r.ventas_semana == 0 %}
                 Sin ventas
               {% else %}
-                -{{ diff }} del 1ro°
+                -{{ diff }} del 1roÂ°
               {% endif %}
             </span>
           </div>
@@ -123,6 +123,7 @@
   </div>
 </section>
 
+{% if session.get("rol") == "Lider" %}
 <section class="card">
   <div class="ranking-header">
     <div>
@@ -139,15 +140,16 @@ Corte del dia ({{ fecha_corte }}):
 {% if loop.index == 1 %}{% elif loop.index == 2 %}{% elif loop.index == 3 %}{% else %}{% endif %} {{ r.nombre }}: {{ r.ventas_dia }}
 {% endfor -%}
 {% if total_dia == 0 -%}
-AÃºn sin ventas registradas hoy.
+AÃƒÂºn sin ventas registradas hoy.
 {% endif %}
-Total de hoy: {{ total_dia }} vasos.¡Sigamos empujando el consumo por asistente! </textarea>
+Total de hoy: {{ total_dia }} vasos.Â¡Sigamos empujando el consumo por asistente! </textarea>
   </div>
 
   <button type="button" class="btn-secondary" id="btn-copy-wa" onclick="copiarReporteWA()">
     Copiar Mensaje para WhatsApp
   </button>
 </section>
+{% endif %}
 
 {% if session.get('rol') == 'Lider' %}
 <section class="card" style="border-color: var(--border-strong);">
@@ -200,7 +202,7 @@ Total de hoy: {{ total_dia }} vasos.¡Sigamos empujando el consumo por asistente
     </table>
   </div>
   {% else %}
-    <p style="font-size: 0.85rem;">ºn no se han cerrado semanas en este concurso.</p>
+    <p style="font-size: 0.85rem;">Âºn no se han cerrado semanas en este concurso.</p>
   {% endif %}
 </section>
 
@@ -243,7 +245,7 @@ Total de hoy: {{ total_dia }} vasos.¡Sigamos empujando el consumo por asistente
               {% elif g.ventas_totales == 0 %}
                 Sin ventas
               {% else %}
-                -{{ diff_g }} del 1°
+                -{{ diff_g }} del 1Â°
               {% endif %}
             </span>
           </div>
