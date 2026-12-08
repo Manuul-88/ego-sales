@@ -104,7 +104,7 @@
               {% elif r.ventas_semana == 0 %}
                 Sin ventas
               {% else %}
-                -{{ diff }} del 1roÂ°
+                -{{ diff }} del 1roÃ‚Â°
               {% endif %}
             </span>
           </div>
@@ -123,6 +123,75 @@
   </div>
 </section>
 
+<!-- HISTORIAL DIARIO CON SELECTOR DE FECHA -->
+<section class="card">
+  <div class="ranking-header">
+    <div>
+      <h2>Historial Diario</h2>
+      <p class="subtitle">Consulta el corte individual por fecha</p>
+    </div>
+    <span class="badge">Día: {{ total_dia }} u.</span>
+  </div>
+
+  <div class="form-group" style="margin-bottom: 1rem;">
+    <label for="selector-dia">Seleccionar Fecha:</label>
+    <select id="selector-dia" onchange="window.location.href='{{ url_for('dashboard') }}?semana={{ semana_seleccionada }}&dia=' + this.value">
+      {% for d in dias_disponibles %}
+        <option value="{{ d }}" {% if d == dia_seleccionado %}selected{% endif %}>
+          {{ d }}{% if loop.first %} (Más reciente){% endif %}
+        </option>
+      {% endfor %}
+    </select>
+  </div>
+
+  {% set max_dia = ranking_dia[0].ventas_dia if (ranking_dia and ranking_dia[0].ventas_dia > 0) else 1 %}
+
+  <div class="leaderboard-list">
+    {% for d_row in ranking_dia %}
+      {% set pct_d = ((d_row.ventas_dia / max_dia) * 100) | round | int if d_row.ventas_dia > 0 else 0 %}
+      {% set es_lider_d = (loop.index == 1 and d_row.ventas_dia > 0) %}
+      {% set es_yo_d = (d_row.id_usuario == session.get('user_id')) %}
+
+      <div class="lb-row {% if es_lider_d %}is-leader{% endif %} {% if es_yo_d %}is-me{% endif %}">
+        <div class="lb-rank">
+          {% if es_lider_d %}
+            <span class="rank-medal rank-1">1</span>
+          {% elif loop.index == 2 and d_row.ventas_dia > 0 %}
+            <span class="rank-medal rank-2">2</span>
+          {% elif loop.index == 3 and d_row.ventas_dia > 0 %}
+            <span class="rank-medal rank-3">3</span>
+          {% else %}
+            <span class="rank-num">{{ loop.index }}</span>
+          {% endif %}
+        </div>
+
+        <div class="lb-info">
+          <div class="lb-name-row">
+            <span class="lb-name">{{ d_row.nombre }}</span>
+            <span class="lb-gap">
+              {% if es_lider_d %}
+                Líder del día
+              {% elif d_row.ventas_dia == 0 %}
+                Sin ventas
+              {% else %}
+                {{ d_row.ventas_dia }} uds
+              {% endif %}
+            </span>
+          </div>
+          <div class="lb-bar-track">
+            <div class="lb-bar-fill" style="width: {{ pct_d }}%;"></div>
+          </div>
+        </div>
+
+        <div class="lb-score">
+          <span class="score-val">{{ d_row.ventas_dia }}</span>
+          <span class="score-unit">uds</span>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+
 {% if session.get("rol") == "Lider" %}
 <section class="card">
   <div class="ranking-header">
@@ -133,16 +202,17 @@
   </div>
 
   <div class="form-group">
-    <textarea id="whatsapp-report" rows="10" readonly>Buenas noches, equipo.
-Corte del dia ({{ fecha_corte }}):
+    <textarea id="whatsapp-report" rows="12" readonly>Buenas noches, equipo. 🍬
+Corte del día ({{ fecha_corte }}):
 
-{% for r in ranking_dia if r.ventas_dia > 0 -%}
-{% if loop.index == 1 %}{% elif loop.index == 2 %}{% elif loop.index == 3 %}{% else %}{% endif %} {{ r.nombre }}: {{ r.ventas_dia }}
-{% endfor -%}
-{% if total_dia == 0 -%}
-AÃƒÂºn sin ventas registradas hoy.
-{% endif %}
-Total de hoy: {{ total_dia }} vasos.Â¡Sigamos empujando el consumo por asistente! </textarea>
+{% for r in ranking_dia -%}
+{% if r.ventas_dia > 0 -%}
+{% if loop.index == 1 %}🥇{% elif loop.index == 2 %}🥈{% elif loop.index == 3 %}🥉{% else %}🏅{% endif %} {{ r.nombre }}: {{ r.ventas_dia }}
+{% else -%}
+⚠️ {{ r.nombre }}: 0
+{% endif -%}
+{% endfor %}
+Total del día: {{ total_dia }} vasos. ¡Sigamos empujando el consumo por asistente! 💪</textarea>
   </div>
 
   <button type="button" class="btn-secondary" id="btn-copy-wa" onclick="copiarReporteWA()">
@@ -202,7 +272,7 @@ Total de hoy: {{ total_dia }} vasos.Â¡Sigamos empujando el consumo por asisten
     </table>
   </div>
   {% else %}
-    <p style="font-size: 0.85rem;">Âºn no se han cerrado semanas en este concurso.</p>
+    <p style="font-size: 0.85rem;">Ã‚Âºn no se han cerrado semanas en este concurso.</p>
   {% endif %}
 </section>
 
@@ -245,7 +315,7 @@ Total de hoy: {{ total_dia }} vasos.Â¡Sigamos empujando el consumo por asisten
               {% elif g.ventas_totales == 0 %}
                 Sin ventas
               {% else %}
-                -{{ diff_g }} del 1Â°
+                -{{ diff_g }} del 1Ã‚Â°
               {% endif %}
             </span>
           </div>

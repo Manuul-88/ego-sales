@@ -203,6 +203,18 @@ def dashboard():
     """, (concurso["id_concurso"],))
     ranking_general = cur.fetchall()
 
+    dias_disponibles = sorted(fechas_db, reverse=True)
+    if hoy not in dias_disponibles:
+        dias_disponibles.insert(0, hoy)
+
+    dia_param = request.args.get("dia")
+    dia_seleccionado = hoy
+    if dia_param:
+        try:
+            dia_seleccionado = date.fromisoformat(dia_param)
+        except ValueError:
+            dia_seleccionado = hoy
+
     cur.execute("""
         SELECT u.id_usuario, u.nombre, COALESCE(SUM(rv.cantidad_vendida), 0) AS ventas_dia
         FROM usuarios u
@@ -215,7 +227,7 @@ def dashboard():
         WHERE u.activo = 1
         GROUP BY u.id_usuario, u.nombre
         ORDER BY ventas_dia DESC, u.nombre ASC
-    """, (concurso["id_concurso"], hoy))
+    """, (concurso["id_concurso"], dia_seleccionado))
     ranking_dia = cur.fetchall()
     total_ventas_dia = sum(r["ventas_dia"] for r in ranking_dia)
 
@@ -256,7 +268,9 @@ def dashboard():
         es_semana_actual=es_semana_actual,
         ranking_dia=ranking_dia,
         total_dia=total_ventas_dia,
-        fecha_corte=str(hoy)
+        fecha_corte=str(dia_seleccionado),
+        dias_disponibles=[str(d) for d in dias_disponibles],
+        dia_seleccionado=str(dia_seleccionado)
     )
 
 
