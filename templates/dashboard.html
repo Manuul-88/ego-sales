@@ -104,7 +104,7 @@
               {% elif r.ventas_semana == 0 %}
                 Sin ventas
               {% else %}
-                -{{ diff }} del 1ro°
+                -{{ diff }} del 1roÂ°
               {% endif %}
             </span>
           </div>
@@ -130,7 +130,7 @@
       <h2>Historial Diario</h2>
       <p class="subtitle">Consulta el corte individual por fecha</p>
     </div>
-    <span class="badge">Día: {{ total_dia }} u.</span>
+    <span class="badge">DÃ­a: {{ total_dia }} u.</span>
   </div>
 
   <div class="form-group" style="margin-bottom: 1rem;">
@@ -138,7 +138,7 @@
     <select id="selector-dia" onchange="window.location.href='{{ url_for('dashboard') }}?semana={{ semana_seleccionada }}&dia=' + this.value">
       {% for d in dias_disponibles %}
         <option value="{{ d }}" {% if d == dia_seleccionado %}selected{% endif %}>
-          {{ d }}{% if loop.first %} (Más reciente){% endif %}
+          {{ d }}{% if loop.first %} (MÃ¡s reciente){% endif %}
         </option>
       {% endfor %}
     </select>
@@ -170,7 +170,7 @@
             <span class="lb-name">{{ d_row.nombre }}</span>
             <span class="lb-gap">
               {% if es_lider_d %}
-                Líder del día
+                LÃ­der del dÃ­a
               {% elif d_row.ventas_dia == 0 %}
                 Sin ventas
               {% else %}
@@ -205,7 +205,7 @@
     <textarea id="whatsapp-report" rows="12" readonly>Buenas noches, equipo. 🍬
 Corte del día ({{ fecha_corte }}):
 
-{% for r in ranking_dia -%}
+{% for r in ranking_dia if r.ventas_dia > 0 or r.tuvo_turno == 1 -%}
 {% if r.ventas_dia > 0 -%}
 {% if loop.index == 1 %}🥇{% elif loop.index == 2 %}🥈{% elif loop.index == 3 %}🥉{% else %}🏅{% endif %} {{ r.nombre }}: {{ r.ventas_dia }}
 {% else -%}
@@ -272,7 +272,7 @@ Total del día: {{ total_dia }} vasos. ¡Sigamos empujando el consumo por asiste
     </table>
   </div>
   {% else %}
-    <p style="font-size: 0.85rem;">ºn no se han cerrado semanas en este concurso.</p>
+    <p style="font-size: 0.85rem;">Âºn no se han cerrado semanas en este concurso.</p>
   {% endif %}
 </section>
 
@@ -315,7 +315,7 @@ Total del día: {{ total_dia }} vasos. ¡Sigamos empujando el consumo por asiste
               {% elif g.ventas_totales == 0 %}
                 Sin ventas
               {% else %}
-                -{{ diff_g }} del 1ro°
+                -{{ diff_g }} del 1roÂ°
               {% endif %}
             </span>
           </div>

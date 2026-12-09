@@ -216,7 +216,11 @@ def dashboard():
             dia_seleccionado = hoy
 
     cur.execute("""
-        SELECT u.id_usuario, u.nombre, COALESCE(SUM(rv.cantidad_vendida), 0) AS ventas_dia
+        SELECT 
+            u.id_usuario, 
+            u.nombre, 
+            COALESCE(SUM(rv.cantidad_vendida), 0) AS ventas_dia,
+            CASE WHEN COUNT(rv.id_usuario) > 0 THEN 1 ELSE 0 END AS tuvo_turno
         FROM usuarios u
         LEFT JOIN (
             SELECT rv.id_usuario, rv.cantidad_vendida
@@ -226,7 +230,7 @@ def dashboard():
         ) rv ON u.id_usuario = rv.id_usuario
         WHERE u.activo = 1
         GROUP BY u.id_usuario, u.nombre
-        ORDER BY ventas_dia DESC, u.nombre ASC
+        ORDER BY ventas_dia DESC, tuvo_turno DESC, u.nombre ASC
     """, (concurso["id_concurso"], dia_seleccionado))
     ranking_dia = cur.fetchall()
     total_ventas_dia = sum(r["ventas_dia"] for r in ranking_dia)
