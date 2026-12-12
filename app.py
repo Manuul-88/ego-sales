@@ -377,14 +377,17 @@ def capturar():
     conn = get_db()
     cur = conn.cursor(dictionary=True)
 
-    cur.execute("SELECT * FROM concursos WHERE estado = 'Activo' LIMIT 1")
-    concurso = cur.fetchone()
+    cur.execute("SELECT id_concurso, titulo, producto_meta, estado FROM concursos WHERE estado = 'Activo' ORDER BY id_concurso DESC")
+    concursos_activos = cur.fetchall()
 
-    if not concurso:
+    if not concursos_activos:
         cur.close()
         conn.close()
-        flash("No hay ningÃºn concurso activo. Crea o activa uno primero.", "danger")
+        flash("No hay ningún concurso activo.", "danger")
         return redirect(url_for("dashboard"))
+
+    concurso_id_sel = request.values.get("concurso_id", type=int) or concursos_activos[0]["id_concurso"]
+    concurso = next((c for c in concursos_activos if c["id_concurso"] == concurso_id_sel), concursos_activos[0])
 
     if request.method == "POST":
         fecha = request.form.get("fecha")

@@ -12,10 +12,10 @@
   <form method="POST" action="{{ url_for('capturar') }}">
     <div class="form-group">
       <label for="concurso_id">Concurso donde se sumarán las ventas</label>
-      <select id="concurso_id" name="concurso_id" style="color: #f4f4f5; background-color: #09090b;">
+      <select id="concurso_id" name="concurso_id" required>
         {% for c in concursos_activos %}
-          <option value="{{ c.id_concurso }}" style="color: #f4f4f5; background-color: #111114;" {% if loop.first %}selected{% endif %}>
-            {{ c.titulo }}{% if c.producto_meta %} ({{ c.producto_meta }}){% endif %}
+          <option value="{{ c.id_concurso }}" {% if loop.first %}selected{% endif %}>
+            {{ c.titulo }}{% if c.producto_meta %} — {{ c.producto_meta }}{% endif %}
           </option>
         {% endfor %}
       </select>
