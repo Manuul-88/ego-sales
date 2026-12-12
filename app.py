@@ -1,5 +1,5 @@
 import os
-from datetime import datetime, date, timedelta
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 from functools import wraps
 from flask import Flask, render_template, request, redirect, url_for, session, flash
@@ -29,16 +29,10 @@ def hoy_mexico():
     return datetime.now(ZoneInfo("America/Mexico_City")).date()
 
 
-def jueves_de_semana(fecha_obj):
-    dias_desde_jueves = (fecha_obj.weekday() - 3) % 7
-    return fecha_obj - timedelta(days=dias_desde_jueves)
-
-
 def login_required(f):
     @wraps(f)
     def decorated(*args, **kwargs):
         if "user_id" not in session:
-            flash("Debes iniciar sesion para entrar.", "warning")
             return redirect(url_for("login"))
         return f(*args, **kwargs)
     return decorated
@@ -47,11 +41,53 @@ def login_required(f):
 def lider_required(f):
     @wraps(f)
     def decorated(*args, **kwargs):
-        if "user_id" not in session or session.get("rol") != "Lider":
-            flash("Acceso restringido: Solo el Lider de Turno puede realizar esta accion.", "danger")
+        if "user_id" not in session:
+            return redirect(url_for("login"))
+        if session.get("rol") != "Lider":
+            flash("Acceso restringido: se requiere perfil Administrador.", "danger")
             return redirect(url_for("dashboard"))
         return f(*args, **kwargs)
     return decorated
+
+
+@app.route("/")
+def index():
+    return redirect(url_for("dashboard"))
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if request.method == "POST":
+        empleado_num = request.form.get("empleado_num", "").strip()
+        password = request.form.get("password", "")
+
+        conn = get_db()
+        cur = conn.cursor(dictionary=True)
+        cur.execute("""
+            SELECT u.*, r.nombre_rol 
+            FROM usuarios u
+            JOIN roles r ON u.id_rol = r.id_rol
+            WHERE u.empleado_num = %s AND u.activo = 1
+        """, (empleado_num,))
+        user = cur.fetchone()
+        cur.close()
+        conn.close()
+
+        if user and check_password_hash(user["password_hash"], password):
+            session["user_id"] = user["id_usuario"]
+            session["nombre"] = user["nombre"]
+            session["rol"] = user["nombre_rol"]
+            return redirect(url_for("dashboard"))
+
+        flash("Número de empleado o contraseña incorrectos.", "danger")
+
+    return render_template("login.html")
+
+
+@app.route("/logout")
+def logout():
+    session.clear()
+    return redirect(url_for("dashboard"))
 
 
 @app.route("/seed-equipo")
@@ -84,48 +120,7 @@ def seed_equipo():
     conn.commit()
     cur.close()
     conn.close()
-    flash("Plantilla operativa oficial cargada (15 participantes, clave: 123456).", "success")
-    return redirect(url_for("login"))
-
-
-@app.route("/")
-def index():
-    return redirect(url_for("dashboard"))
-@app.route("/login", methods=["GET", "POST"])
-def login():
-    if "user_id" in session:
-        return redirect(url_for("dashboard"))
-
-    if request.method == "POST":
-        empleado_num = request.form.get("empleado_num", "").strip()
-        password = request.form.get("password", "")
-
-        conn = get_db()
-        cur = conn.cursor(dictionary=True)
-        cur.execute("""
-            SELECT u.*, r.nombre_rol 
-            FROM usuarios u 
-            JOIN roles r ON u.id_rol = r.id_rol 
-            WHERE u.empleado_num = %s AND u.activo = 1
-        """, (empleado_num,))
-        user = cur.fetchone()
-        cur.close()
-        conn.close()
-
-        if user and check_password_hash(user["password_hash"], password):
-            session["user_id"] = user["id_usuario"]
-            session["nombre"] = user["nombre"]
-            session["rol"] = user["nombre_rol"]
-            return redirect(url_for("dashboard"))
-        else:
-            flash("Numero de empleado o contrasena incorrectos.", "danger")
-
-    return render_template("login.html")
-
-
-@app.route("/logout")
-def logout():
-    session.clear()
+    flash("Plantilla operativa oficial cargada (15 participantes).", "success")
     return redirect(url_for("login"))
 
 
@@ -134,148 +129,224 @@ def dashboard():
     conn = get_db()
     cur = conn.cursor(dictionary=True)
 
-    cur.execute("SELECT * FROM concursos WHERE estado = 'Activo' LIMIT 1")
-    concurso = cur.fetchone()
+    cur.execute("""
+        SELECT * FROM concursos 
+        ORDER BY FIELD(estado, 'Activo', 'Cerrado'), fecha_inicio DESC
+    """)
+    todos_concursos = cur.fetchall()
+
+    concurso_id_param = request.args.get("concurso_id", type=int)
+    concurso = None
+    if todos_concursos:
+        if concurso_id_param:
+            concurso = next((c for c in todos_concursos if c["id_concurso"] == concurso_id_param), todos_concursos[0])
+        else:
+            concurso = todos_concursos[0]
 
     hoy = hoy_mexico()
-    dias_restantes = (concurso["fecha_fin"] - hoy).days if concurso else 0
-    semana_actual_inicio = jueves_de_semana(hoy)
+    dias_restantes = max(0, (concurso["fecha_fin"] - hoy).days) if concurso and concurso["estado"] == "Activo" else 0
 
-    cur.execute("SELECT DISTINCT fecha FROM jornadas WHERE id_concurso = %s", (concurso["id_concurso"],))
-    fechas_db = [row["fecha"] for row in cur.fetchall()]
-
-    jueves_set = {semana_actual_inicio}
-    for f in fechas_db:
-        jueves_set.add(jueves_de_semana(f))
+    dias_desde_jueves = (hoy.weekday() - 3) % 7
+    semana_actual_inicio = hoy - timedelta(days=dias_desde_jueves)
 
     semanas_disponibles = []
-    for j_inicio in sorted(jueves_set, reverse=True):
-        m_fin = j_inicio + timedelta(days=6)
-        num_sem = m_fin.isocalendar()[1] - 1
-        es_actual = (j_inicio == semana_actual_inicio)
-        etiqueta = f"Semana {num_sem} ({j_inicio.strftime('%d/%m')} - {m_fin.strftime('%d/%m')})"
-        if es_actual:
-            etiqueta += " - Actual"
-        semanas_disponibles.append({
-            "valor": str(j_inicio),
-            "etiqueta": etiqueta,
-            "es_actual": es_actual
-        })
+    fechas_db = []
+
+    if concurso:
+        cur.execute("SELECT DISTINCT fecha FROM jornadas WHERE id_concurso = %s ORDER BY fecha DESC", (concurso["id_concurso"],))
+        fechas_db = [row["fecha"] for row in cur.fetchall()]
+
+        inicios_set = {semana_actual_inicio} if concurso["estado"] == "Activo" else set()
+        for f in fechas_db:
+            diff_j = (f.weekday() - 3) % 7
+            inicios_set.add(f - timedelta(days=diff_j))
+
+        if not inicios_set:
+            diff_c = (concurso["fecha_inicio"].weekday() - 3) % 7
+            inicios_set.add(concurso["fecha_inicio"] - timedelta(days=diff_c))
+
+        for ini in sorted(inicios_set, reverse=True):
+            fin = ini + timedelta(days=6)
+            etiqueta = f"Semana {ini.isocalendar()[1]} ({ini.strftime('%d/%m')} - {fin.strftime('%d/%m')})"
+            if ini == semana_actual_inicio and concurso["estado"] == "Activo":
+                etiqueta += " • Actual"
+            semanas_disponibles.append({"valor": ini.isoformat(), "etiqueta": etiqueta})
 
     semana_param = request.args.get("semana")
-    inicio_seleccionado = semana_actual_inicio
-    if semana_param:
-        try:
-            inicio_seleccionado = date.fromisoformat(semana_param)
-        except ValueError:
-            inicio_seleccionado = semana_actual_inicio
+    if semana_param and any(s["valor"] == semana_param for s in semanas_disponibles):
+        semana_seleccionada = semana_param
+    elif semanas_disponibles:
+        semana_seleccionada = semanas_disponibles[0]["valor"]
+    else:
+        semana_seleccionada = semana_actual_inicio.isoformat()
 
-    fin_seleccionado = inicio_seleccionado + timedelta(days=6)
-    es_semana_actual = (inicio_seleccionado == semana_actual_inicio)
-
-    cur.execute("""
-        SELECT u.id_usuario, u.nombre, COALESCE(SUM(rv.cantidad_vendida), 0) AS ventas_semana
-        FROM usuarios u
-        LEFT JOIN (
-            SELECT rv.id_usuario, rv.cantidad_vendida
-            FROM registros_venta rv
-            JOIN jornadas j ON rv.id_jornada = j.id_jornada
-            WHERE j.id_concurso = %s AND j.fecha BETWEEN %s AND %s
-        ) rv ON u.id_usuario = rv.id_usuario
-        WHERE u.activo = 1
-        GROUP BY u.id_usuario, u.nombre
-        ORDER BY ventas_semana DESC, u.nombre ASC
-    """, (concurso["id_concurso"], inicio_seleccionado, fin_seleccionado))
-    ranking_semanal = cur.fetchall()
-
-    cur.execute("""
-        SELECT u.id_usuario, u.nombre, COALESCE(SUM(rv.cantidad_vendida), 0) AS ventas_totales
-        FROM usuarios u
-        LEFT JOIN (
-            SELECT rv.id_usuario, rv.cantidad_vendida
-            FROM registros_venta rv
-            JOIN jornadas j ON rv.id_jornada = j.id_jornada
-            WHERE j.id_concurso = %s
-        ) rv ON u.id_usuario = rv.id_usuario
-        WHERE u.activo = 1
-        GROUP BY u.id_usuario, u.nombre
-        ORDER BY ventas_totales DESC, u.nombre ASC
-    """, (concurso["id_concurso"],))
-    ranking_general = cur.fetchall()
+    ini_sel = date.fromisoformat(semana_seleccionada)
+    fin_sel = ini_sel + timedelta(days=6)
 
     dias_disponibles = sorted(fechas_db, reverse=True)
-    if hoy not in dias_disponibles:
+    if concurso and concurso["estado"] == "Activo" and hoy not in dias_disponibles:
         dias_disponibles.insert(0, hoy)
+    elif not dias_disponibles and concurso:
+        dias_disponibles = [concurso["fecha_inicio"]]
 
     dia_param = request.args.get("dia")
-    dia_seleccionado = hoy
+    dia_seleccionado = dias_disponibles[0] if dias_disponibles else hoy
     if dia_param:
         try:
-            dia_seleccionado = date.fromisoformat(dia_param)
+            parsed_dia = date.fromisoformat(dia_param)
+            if parsed_dia in dias_disponibles:
+                dia_seleccionado = parsed_dia
         except ValueError:
-            dia_seleccionado = hoy
+            pass
 
-    cur.execute("""
-        SELECT 
-            u.id_usuario, 
-            u.nombre, 
-            COALESCE(SUM(rv.cantidad_vendida), 0) AS ventas_dia,
-            CASE WHEN COUNT(rv.id_usuario) > 0 THEN 1 ELSE 0 END AS tuvo_turno
-        FROM usuarios u
-        LEFT JOIN (
-            SELECT rv.id_usuario, rv.cantidad_vendida
-            FROM registros_venta rv
-            JOIN jornadas j ON rv.id_jornada = j.id_jornada
-            WHERE j.id_concurso = %s AND j.fecha = %s
-        ) rv ON u.id_usuario = rv.id_usuario
-        WHERE u.activo = 1
-        GROUP BY u.id_usuario, u.nombre
-        ORDER BY ventas_dia DESC, tuvo_turno DESC, u.nombre ASC
-    """, (concurso["id_concurso"], dia_seleccionado))
-    ranking_dia = cur.fetchall()
-    total_ventas_dia = sum(r["ventas_dia"] for r in ranking_dia)
+    ranking_semanal = []
+    ranking_general = []
+    ranking_dia = []
+    historial_premios = []
+    total_ventas_semana = 0
+    total_general = 0
+    total_ventas_dia = 0
+    asistencia = 0
+    conversion = 0
 
-    cur.execute("""
-        SELECT COALESCE(SUM(asistencia_total), 0) AS asistencia
-        FROM jornadas WHERE id_concurso = %s AND fecha BETWEEN %s AND %s
-    """, (concurso["id_concurso"], inicio_seleccionado, fin_seleccionado))
-    asistencia = cur.fetchone()["asistencia"]
+    if concurso:
+        cur.execute("""
+            SELECT u.id_usuario, u.nombre, COALESCE(SUM(rv.cantidad_vendida), 0) AS ventas_semana
+            FROM usuarios u
+            LEFT JOIN (
+                SELECT rv.id_usuario, rv.cantidad_vendida
+                FROM registros_venta rv
+                JOIN jornadas j ON rv.id_jornada = j.id_jornada
+                WHERE j.id_concurso = %s AND j.fecha BETWEEN %s AND %s
+            ) rv ON u.id_usuario = rv.id_usuario
+            WHERE u.activo = 1
+            GROUP BY u.id_usuario, u.nombre
+            ORDER BY ventas_semana DESC, u.nombre ASC
+        """, (concurso["id_concurso"], ini_sel, fin_sel))
+        ranking_semanal = cur.fetchall()
 
-    total_ventas_semana = sum(r["ventas_semana"] for r in ranking_semanal)
-    total_ventas_general = sum(r["ventas_totales"] for r in ranking_general)
-    conversion = round((total_ventas_semana / asistencia) * 100, 2) if asistencia > 0 else 0
+        cur.execute("""
+            SELECT u.id_usuario, u.nombre, COALESCE(SUM(rv.cantidad_vendida), 0) AS ventas_totales
+            FROM usuarios u
+            LEFT JOIN (
+                SELECT rv.id_usuario, rv.cantidad_vendida
+                FROM registros_venta rv
+                JOIN jornadas j ON rv.id_jornada = j.id_jornada
+                WHERE j.id_concurso = %s
+            ) rv ON u.id_usuario = rv.id_usuario
+            WHERE u.activo = 1
+            GROUP BY u.id_usuario, u.nombre
+            ORDER BY ventas_totales DESC, u.nombre ASC
+        """, (concurso["id_concurso"],))
+        ranking_general = cur.fetchall()
 
-    cur.execute("""
-        SELECT rs.*, u.nombre AS ganador 
-        FROM recompensas_semanales rs
-        JOIN usuarios u ON rs.id_usuario_ganador = u.id_usuario
-        ORDER BY rs.fecha_cierre DESC LIMIT 10
-    """)
-    historial_premios = cur.fetchall()
+        cur.execute("""
+            SELECT 
+                u.id_usuario, 
+                u.nombre, 
+                COALESCE(SUM(rv.cantidad_vendida), 0) AS ventas_dia,
+                CASE WHEN COUNT(rv.id_usuario) > 0 THEN 1 ELSE 0 END AS tuvo_turno
+            FROM usuarios u
+            LEFT JOIN (
+                SELECT rv.id_usuario, rv.cantidad_vendida
+                FROM registros_venta rv
+                JOIN jornadas j ON rv.id_jornada = j.id_jornada
+                WHERE j.id_concurso = %s AND j.fecha = %s
+            ) rv ON u.id_usuario = rv.id_usuario
+            WHERE u.activo = 1
+            GROUP BY u.id_usuario, u.nombre
+            ORDER BY ventas_dia DESC, tuvo_turno DESC, u.nombre ASC
+        """, (concurso["id_concurso"], dia_seleccionado))
+        ranking_dia = cur.fetchall()
+
+        cur.execute("""
+            SELECT COALESCE(SUM(asistencia_total), 0) AS asistencia
+            FROM jornadas WHERE id_concurso = %s AND fecha BETWEEN %s AND %s
+        """, (concurso["id_concurso"], ini_sel, fin_sel))
+        asistencia = cur.fetchone()["asistencia"]
+
+        total_ventas_semana = sum(r["ventas_semana"] for r in ranking_semanal)
+        total_general = sum(g["ventas_totales"] for g in ranking_general)
+        total_ventas_dia = sum(d["ventas_dia"] for d in ranking_dia)
+        conversion = round((total_ventas_semana / asistencia) * 100, 2) if asistencia > 0 else 0
+
+        cur.execute("""
+            SELECT rs.*, u.nombre AS ganador 
+            FROM recompensas_semanales rs
+            JOIN usuarios u ON rs.id_usuario_ganador = u.id_usuario
+            WHERE rs.id_concurso = %s
+            ORDER BY rs.fecha_cierre DESC
+        """, (concurso["id_concurso"],))
+        historial_premios = cur.fetchall()
 
     cur.close()
     conn.close()
 
     return render_template(
         "dashboard.html",
+        todos_concursos=todos_concursos,
         concurso=concurso,
-        dias_restantes=max(0, dias_restantes),
+        dias_restantes=dias_restantes,
+        semanas_disponibles=semanas_disponibles,
+        semana_seleccionada=semana_seleccionada,
         ranking=ranking_semanal,
         ranking_general=ranking_general,
-        total_ventas=total_ventas_semana,
-        total_general=total_ventas_general,
-        asistencia=asistencia,
-        conversion=conversion,
-        historial_premios=historial_premios,
-        semanas_disponibles=semanas_disponibles,
-        semana_seleccionada=str(inicio_seleccionado),
-        es_semana_actual=es_semana_actual,
         ranking_dia=ranking_dia,
+        total_ventas=total_ventas_semana,
+        total_general=total_general,
         total_dia=total_ventas_dia,
         fecha_corte=str(dia_seleccionado),
         dias_disponibles=[str(d) for d in dias_disponibles],
-        dia_seleccionado=str(dia_seleccionado)
+        dia_seleccionado=str(dia_seleccionado),
+        asistencia=asistencia,
+        conversion=conversion,
+        historial_premios=historial_premios
     )
+
+
+@app.route("/concursos/nuevo", methods=["POST"])
+@lider_required
+def crear_concurso():
+    nombre = request.form.get("nombre", "").strip()
+    producto_meta = request.form.get("producto_meta", "").strip()
+    fecha_inicio = request.form.get("fecha_inicio")
+    fecha_fin = request.form.get("fecha_fin")
+    recompensa_semanal = request.form.get("recompensa_semanal", "").strip()
+    marcar_activo = request.form.get("marcar_activo") == "1"
+
+    if not nombre or not fecha_inicio or not fecha_fin or not recompensa_semanal:
+        flash("Completa todos los campos obligatorios del concurso.", "danger")
+        return redirect(url_for("dashboard"))
+
+    conn = get_db()
+    cur = conn.cursor()
+
+    if marcar_activo:
+        cur.execute("UPDATE concursos SET estado = 'Cerrado' WHERE estado = 'Activo'")
+
+    estado_nuevo = "Activo" if marcar_activo else "Cerrado"
+
+    cur.execute("SHOW COLUMNS FROM concursos LIKE 'producto_meta'")
+    tiene_producto = cur.fetchone() is not None
+
+    if tiene_producto:
+        cur.execute("""
+            INSERT INTO concursos (nombre, producto_meta, fecha_inicio, fecha_fin, recompensa_semanal, estado)
+            VALUES (%s, %s, %s, %s, %s, %s)
+        """, (nombre, producto_meta, fecha_inicio, fecha_fin, recompensa_semanal, estado_nuevo))
+    else:
+        cur.execute("""
+            INSERT INTO concursos (nombre, fecha_inicio, fecha_fin, recompensa_semanal, estado)
+            VALUES (%s, %s, %s, %s, %s)
+        """, (nombre, fecha_inicio, fecha_fin, recompensa_semanal, estado_nuevo))
+
+    nuevo_id = cur.lastrowid
+    conn.commit()
+    cur.close()
+    conn.close()
+
+    flash(f"Concurso '{nombre}' creado correctamente.", "success")
+    return redirect(url_for("dashboard", concurso_id=nuevo_id))
 
 
 @app.route("/capturar", methods=["GET", "POST"])
@@ -287,64 +358,73 @@ def capturar():
     cur.execute("SELECT * FROM concursos WHERE estado = 'Activo' LIMIT 1")
     concurso = cur.fetchone()
 
-    cur.execute("SELECT id_usuario, nombre, empleado_num FROM usuarios WHERE activo = 1 ORDER BY nombre ASC")
-    empleados = cur.fetchall()
+    if not concurso:
+        cur.close()
+        conn.close()
+        flash("No hay ningún concurso activo. Crea o activa uno primero.", "danger")
+        return redirect(url_for("dashboard"))
 
-    hoy_str = str(hoy_mexico())
-
-    if request.method == "POST" and concurso:
-        fecha_op = request.form.get("fecha", hoy_str)
-        asistencia = int(request.form.get("asistencia", 1))
+    if request.method == "POST":
+        fecha = request.form.get("fecha")
+        asistencia = int(request.form.get("asistencia", 0))
 
         cur.execute("""
-            INSERT INTO jornadas (id_concurso, fecha, asistencia_total)
-            VALUES (%s, %s, %s)
+            INSERT INTO jornadas (id_concurso, fecha, asistencia_total, registrado_por)
+            VALUES (%s, %s, %s, %s)
             ON DUPLICATE KEY UPDATE asistencia_total = VALUES(asistencia_total)
-        """, (concurso["id_concurso"], fecha_op, asistencia))
+        """, (concurso["id_concurso"], fecha, asistencia, session["user_id"]))
         conn.commit()
 
         cur.execute("SELECT id_jornada FROM jornadas WHERE id_concurso = %s AND fecha = %s",
-                    (concurso["id_concurso"], fecha_op))
+                    (concurso["id_concurso"], fecha))
         id_jornada = cur.fetchone()["id_jornada"]
 
-        cur.execute("DELETE FROM registros_venta WHERE id_jornada = %s", (id_jornada,))
+        cur.execute("SELECT id_usuario FROM usuarios WHERE activo = 1")
+        empleados = cur.fetchall()
 
         for emp in empleados:
             uid = emp["id_usuario"]
-            if request.form.get(f"turno_{uid}") == "1":
-                ventas = int(request.form.get(f"ventas_{uid}", 0))
+            tuvo_turno = request.form.get(f"turno_{uid}") == "1"
+            ventas = int(request.form.get(f"ventas_{uid}", 0) or 0)
+
+            if tuvo_turno or ventas > 0:
                 cur.execute("""
                     INSERT INTO registros_venta (id_jornada, id_usuario, cantidad_vendida)
                     VALUES (%s, %s, %s)
+                    ON DUPLICATE KEY UPDATE cantidad_vendida = VALUES(cantidad_vendida)
                 """, (id_jornada, uid, ventas))
 
         conn.commit()
-        flash("Corte del dia guardado correctamente.", "success")
-        return redirect(url_for("dashboard"))
+        cur.close()
+        conn.close()
+        flash("Corte diario guardado correctamente.", "success")
+        return redirect(url_for("dashboard", concurso_id=concurso["id_concurso"]))
 
+    cur.execute("SELECT id_usuario, nombre, empleado_num FROM usuarios WHERE activo = 1 ORDER BY nombre ASC")
+    empleados = cur.fetchall()
     cur.close()
     conn.close()
-    return render_template("capturar.html", concurso=concurso, empleados=empleados, hoy=hoy_str)
+    return render_template("capturar.html", empleados=empleados, hoy=str(hoy_mexico()))
 
 
 @app.route("/premiar-semana", methods=["POST"])
 @lider_required
 def premiar_semana():
-    hoy = hoy_mexico()
+    etiqueta = request.form.get("etiqueta_semana", "").strip()
+    semana_inicio_str = request.form.get("semana_inicio")
+    concurso_id = request.form.get("concurso_id", type=int)
+
     conn = get_db()
     cur = conn.cursor(dictionary=True)
 
-    cur.execute("SELECT * FROM concursos WHERE estado = 'Activo' LIMIT 1")
+    if concurso_id:
+        cur.execute("SELECT * FROM concursos WHERE id_concurso = %s", (concurso_id,))
+    else:
+        cur.execute("SELECT * FROM concursos WHERE estado = 'Activo' LIMIT 1")
     concurso = cur.fetchone()
 
-    semana_param = request.form.get("semana_inicio")
-    if semana_param:
-        inicio_semana = date.fromisoformat(semana_param)
-    else:
-        inicio_semana = jueves_de_semana(hoy)
-    fin_semana = inicio_semana + timedelta(days=6)
-
-    etiqueta = request.form.get("etiqueta_semana", f"Semana {fin_semana.isocalendar()[1] - 1}")
+    ini_sel = date.fromisoformat(semana_inicio_str) if semana_inicio_str else hoy_mexico()
+    fin_sel = ini_sel + timedelta(days=6)
 
     cur.execute("""
         SELECT u.id_usuario, u.nombre, COALESCE(SUM(rv.cantidad_vendida), 0) AS ventas_semana
@@ -354,7 +434,7 @@ def premiar_semana():
         WHERE j.id_concurso = %s AND j.fecha BETWEEN %s AND %s
         GROUP BY u.id_usuario, u.nombre
         ORDER BY ventas_semana DESC LIMIT 1
-    """, (concurso["id_concurso"], inicio_semana, fin_semana))
+    """, (concurso["id_concurso"], ini_sel, fin_sel))
     ganador = cur.fetchone()
 
     if ganador and ganador["ventas_semana"] > 0:
@@ -370,13 +450,13 @@ def premiar_semana():
             concurso["recompensa_semanal"]
         ))
         conn.commit()
-        flash(f"Premio semanal otorgado a {ganador['nombre']} con {ganador['ventas_semana']} ventas!", "success")
+        flash(f"Premio semanal otorgado a {ganador['nombre']} ({ganador['ventas_semana']} uds).", "success")
     else:
-        flash("Aun no hay ventas registradas en esa semana para premiar.", "warning")
+        flash("No hay ventas registradas en esa semana para otorgar premio.", "warning")
 
     cur.close()
     conn.close()
-    return redirect(url_for("dashboard", semana=str(inicio_semana)))
+    return redirect(url_for("dashboard", concurso_id=concurso["id_concurso"], semana=semana_inicio_str))
 
 
 @app.route("/usuarios", methods=["GET", "POST"])
@@ -386,7 +466,7 @@ def usuarios():
     cur = conn.cursor(dictionary=True)
 
     if request.method == "POST":
-        nombre = request.form.get("nombre", "").strip()
+        nombre = request.form.get("nombre", "").strip().upper()
         empleado_num = request.form.get("empleado_num", "").strip()
         password = request.form.get("password", "123456")
         id_rol = int(request.form.get("id_rol", 2))
@@ -400,11 +480,13 @@ def usuarios():
                 conn.commit()
                 flash(f"Integrante {nombre} registrado.", "success")
             except mysql.connector.Error:
-                flash("Ese numero de empleado ya existe.", "danger")
+                flash("Ese número de empleado ya existe.", "danger")
 
     cur.execute("""
         SELECT u.*, r.nombre_rol FROM usuarios u
-        JOIN roles r ON u.id_rol = r.id_rol ORDER BY u.id_rol ASC, u.nombre ASC
+        JOIN roles r ON u.id_rol = r.id_rol
+        WHERE u.activo = 1
+        ORDER BY u.id_rol ASC, u.nombre ASC
     """)
     lista = cur.fetchall()
     cur.close()
