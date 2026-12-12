@@ -79,7 +79,7 @@ def login():
             session["rol"] = user["nombre_rol"]
             return redirect(url_for("dashboard"))
 
-        flash("Número de empleado o contraseña incorrectos.", "danger")
+        flash("NÃºmero de empleado o contraseÃ±a incorrectos.", "danger")
 
     return render_template("login.html")
 
@@ -169,7 +169,7 @@ def dashboard():
             fin = ini + timedelta(days=6)
             etiqueta = f"Semana {ini.isocalendar()[1]} ({ini.strftime('%d/%m')} - {fin.strftime('%d/%m')})"
             if ini == semana_actual_inicio and concurso["estado"] == "Activo":
-                etiqueta += " • Actual"
+                etiqueta += " â€¢ Actual"
             semanas_disponibles.append({"valor": ini.isoformat(), "etiqueta": etiqueta})
 
     semana_param = request.args.get("semana")
@@ -304,6 +304,27 @@ def dashboard():
     )
 
 
+@app.route("/concursos/renombrar", methods=["POST"])
+@lider_required
+def renombrar_concurso():
+    concurso_id = request.form.get("concurso_id", type=int)
+    nuevo_nombre = request.form.get("nuevo_nombre", "").strip()
+
+    if not concurso_id or not nuevo_nombre:
+        flash("Escribe un nombre válido para el concurso.", "danger")
+        return redirect(url_for("dashboard"))
+
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("UPDATE concursos SET nombre = %s WHERE id_concurso = %s", (nuevo_nombre, concurso_id))
+    conn.commit()
+    cur.close()
+    conn.close()
+
+    flash(f"Nombre actualizado a '{nuevo_nombre}'.", "success")
+    return redirect(url_for("dashboard", concurso_id=concurso_id))
+
+
 @app.route("/concursos/nuevo", methods=["POST"])
 @lider_required
 def crear_concurso():
@@ -361,7 +382,7 @@ def capturar():
     if not concurso:
         cur.close()
         conn.close()
-        flash("No hay ningún concurso activo. Crea o activa uno primero.", "danger")
+        flash("No hay ningÃºn concurso activo. Crea o activa uno primero.", "danger")
         return redirect(url_for("dashboard"))
 
     if request.method == "POST":
@@ -480,7 +501,7 @@ def usuarios():
                 conn.commit()
                 flash(f"Integrante {nombre} registrado.", "success")
             except mysql.connector.Error:
-                flash("Ese número de empleado ya existe.", "danger")
+                flash("Ese nÃºmero de empleado ya existe.", "danger")
 
     cur.execute("""
         SELECT u.*, r.nombre_rol FROM usuarios u
