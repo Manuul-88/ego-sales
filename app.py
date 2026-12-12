@@ -342,7 +342,8 @@ def crear_concurso():
     conn = get_db()
     cur = conn.cursor()
 
-    if marcar_activo:
+    cerrar_anteriores = request.form.get("cerrar_anteriores") == "1"
+    if marcar_activo and cerrar_anteriores:
         cur.execute("UPDATE concursos SET estado = 'Finalizado' WHERE estado = 'Activo'")
 
     estado_nuevo = "Activo" if marcar_activo else "Finalizado"
