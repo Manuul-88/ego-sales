@@ -377,32 +377,34 @@ def capturar():
     conn = get_db()
     cur = conn.cursor(dictionary=True)
 
-    cur.execute("SELECT id_concurso, titulo, producto_meta, estado FROM concursos WHERE estado = 'Activo' ORDER BY id_concurso DESC")
-    concursos_activos = cur.fetchall()
+    cur.execute("SELECT id_concurso, titulo, producto_meta, estado FROM concursos ORDER BY FIELD(estado, 'Activo', 'Finalizado'), id_concurso DESC")
+    concursos_lista = cur.fetchall()
 
-    if not concursos_activos:
+    if not concursos_lista:
         cur.close()
         conn.close()
-        flash("No hay ningún concurso activo.", "danger")
+        flash("No hay concursos registrados.", "danger")
         return redirect(url_for("dashboard"))
 
-    concurso_id_sel = request.values.get("concurso_id", type=int) or concursos_activos[0]["id_concurso"]
-    concurso = next((c for c in concursos_activos if c["id_concurso"] == concurso_id_sel), concursos_activos[0])
+    concurso_id_sel = request.values.get("concurso_id", type=int) or concursos_lista[0]["id_concurso"]
+    concurso = next((c for c in concursos_lista if c["id_concurso"] == concurso_id_sel), concursos_lista[0])
 
     if request.method == "POST":
         fecha = request.form.get("fecha")
         asistencia = int(request.form.get("asistencia", 0))
 
         cur.execute("""
-            INSERT INTO jornadas (id_concurso, fecha, asistencia_total, registrado_por)
-            VALUES (%s, %s, %s, %s)
+            INSERT INTO jornadas (id_concurso, fecha, asistencia_total)
+            VALUES (%s, %s, %s)
             ON DUPLICATE KEY UPDATE asistencia_total = VALUES(asistencia_total)
-        """, (concurso["id_concurso"], fecha, asistencia, session["user_id"]))
+        """, (concurso["id_concurso"], fecha, asistencia))
         conn.commit()
 
         cur.execute("SELECT id_jornada FROM jornadas WHERE id_concurso = %s AND fecha = %s",
                     (concurso["id_concurso"], fecha))
         id_jornada = cur.fetchone()["id_jornada"]
+
+        cur.execute("DELETE FROM registros_venta WHERE id_jornada = %s", (id_jornada,))
 
         cur.execute("SELECT id_usuario FROM usuarios WHERE activo = 1")
         empleados = cur.fetchall()
@@ -416,20 +418,25 @@ def capturar():
                 cur.execute("""
                     INSERT INTO registros_venta (id_jornada, id_usuario, cantidad_vendida)
                     VALUES (%s, %s, %s)
-                    ON DUPLICATE KEY UPDATE cantidad_vendida = VALUES(cantidad_vendida)
                 """, (id_jornada, uid, ventas))
 
         conn.commit()
         cur.close()
         conn.close()
-        flash("Corte diario guardado correctamente.", "success")
+        flash(f"Corte diario guardado en '{concurso['titulo']}'.", "success")
         return redirect(url_for("dashboard", concurso_id=concurso["id_concurso"]))
 
     cur.execute("SELECT id_usuario, nombre, empleado_num FROM usuarios WHERE activo = 1 ORDER BY nombre ASC")
     empleados = cur.fetchall()
     cur.close()
     conn.close()
-    return render_template("capturar.html", empleados=empleados, hoy=str(hoy_mexico()))
+    return render_template(
+        "capturar.html",
+        empleados=empleados,
+        hoy=str(hoy_mexico()),
+        concursos_lista=concursos_lista,
+        concurso_seleccionado=concurso
+    )
 
 
 @app.route("/premiar-semana", methods=["POST"])
