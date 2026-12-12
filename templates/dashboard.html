@@ -10,7 +10,7 @@
       <select id="concurso-select" name="concurso_id" onchange="this.form.submit()">
         {% for c in todos_concursos %}
           <option value="{{ c.id_concurso }}" {% if concurso and c.id_concurso == concurso.id_concurso %}selected{% endif %}>
-            {{ c.nombre }} ({{ c.estado }})
+            {{ c.titulo }} ({{ c.estado }})
           </option>
         {% endfor %}
       </select>
@@ -48,7 +48,7 @@
       <div class="form-group">
         <label for="nuevo_nombre">Renombrar Concurso Seleccionado</label>
         <div style="display: flex; gap: 0.5rem;">
-          <input type="text" id="nuevo_nombre" name="nuevo_nombre" value="{{ concurso.nombre }}" required>
+          <input type="text" id="nuevo_nombre" name="nuevo_nombre" value="{{ concurso.titulo }}" required>
           <button type="submit" class="btn-secondary" style="width: auto; white-space: nowrap;">Guardar</button>
         </div>
       </div>
@@ -100,7 +100,7 @@
 <section class="contest-banner">
   <div class="section-header" style="margin-bottom: 0.5rem;">
     <div>
-      <h1>{{ concurso.nombre }}</h1>
+      <h1>{{ concurso.titulo }}</h1>
       {% if concurso.producto_meta %}
         <p class="subtitle" style="margin-top: 0.15rem;">Meta: {{ concurso.producto_meta }}</p>
       {% endif %}

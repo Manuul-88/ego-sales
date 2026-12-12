@@ -131,7 +131,7 @@ def dashboard():
 
     cur.execute("""
         SELECT * FROM concursos 
-        ORDER BY FIELD(estado, 'Activo', 'Cerrado'), fecha_inicio DESC
+        ORDER BY FIELD(estado, 'Activo', 'Finalizado'), fecha_inicio DESC
     """)
     todos_concursos = cur.fetchall()
 
@@ -316,7 +316,7 @@ def renombrar_concurso():
 
     conn = get_db()
     cur = conn.cursor()
-    cur.execute("UPDATE concursos SET nombre = %s WHERE id_concurso = %s", (nuevo_nombre, concurso_id))
+    cur.execute("UPDATE concursos SET titulo = %s WHERE id_concurso = %s", (nuevo_nombre, concurso_id))
     conn.commit()
     cur.close()
     conn.close()
@@ -343,23 +343,23 @@ def crear_concurso():
     cur = conn.cursor()
 
     if marcar_activo:
-        cur.execute("UPDATE concursos SET estado = 'Cerrado' WHERE estado = 'Activo'")
+        cur.execute("UPDATE concursos SET estado = 'Finalizado' WHERE estado = 'Activo'")
 
-    estado_nuevo = "Activo" if marcar_activo else "Cerrado"
+    estado_nuevo = "Activo" if marcar_activo else "Finalizado"
 
     cur.execute("SHOW COLUMNS FROM concursos LIKE 'producto_meta'")
     tiene_producto = cur.fetchone() is not None
 
     if tiene_producto:
         cur.execute("""
-            INSERT INTO concursos (nombre, producto_meta, fecha_inicio, fecha_fin, recompensa_semanal, estado)
-            VALUES (%s, %s, %s, %s, %s, %s)
+            INSERT INTO concursos (titulo, producto_meta, precio_promo, fecha_inicio, fecha_fin, recompensa_semanal, estado)
+            VALUES (%s, %s, 59.00, %s, %s, %s, %s)
         """, (nombre, producto_meta, fecha_inicio, fecha_fin, recompensa_semanal, estado_nuevo))
     else:
         cur.execute("""
-            INSERT INTO concursos (nombre, fecha_inicio, fecha_fin, recompensa_semanal, estado)
+            INSERT INTO concursos (titulo, producto_meta, precio_promo, fecha_inicio, fecha_fin, recompensa_semanal, estado)
             VALUES (%s, %s, %s, %s, %s)
-        """, (nombre, fecha_inicio, fecha_fin, recompensa_semanal, estado_nuevo))
+        """, (nombre, producto_meta, fecha_inicio, fecha_fin, recompensa_semanal, estado_nuevo))
 
     nuevo_id = cur.lastrowid
     conn.commit()
