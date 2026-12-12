@@ -169,7 +169,7 @@ def dashboard():
             fin = ini + timedelta(days=6)
             etiqueta = f"Semana {ini.isocalendar()[1]} ({ini.strftime('%d/%m')} - {fin.strftime('%d/%m')})"
             if ini == semana_actual_inicio and concurso["estado"] == "Activo":
-                etiqueta += " â€¢ Actual"
+                etiqueta += " • Actual"
             semanas_disponibles.append({"valor": ini.isoformat(), "etiqueta": etiqueta})
 
     semana_param = request.args.get("semana")
