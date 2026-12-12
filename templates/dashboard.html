@@ -18,7 +18,7 @@
   </div>
 
   <div class="filter-item">
-    <label for="semana-select">Ciclo Semanal (Jue – MiÃ©)</label>
+    <label for="semana-select">Ciclo Semanal (Jue – Mier)</label>
     <form method="GET" action="{{ url_for('dashboard') }}" style="margin: 0;">
       {% if concurso %}
         <input type="hidden" name="concurso_id" value="{{ concurso.id_concurso }}">
@@ -151,7 +151,7 @@
       <p class="subtitle">Desempeño del ciclo seleccionado</p>
     </div>
     {% if ranking and ranking[0].ventas_semana > 0 %}
-      <span class="badge">LÃ­der: {{ ranking[0].ventas_semana }} uds</span>
+      <span class="badge">Lider: {{ ranking[0].ventas_semana }} uds</span>
     {% endif %}
   </div>
 
@@ -283,7 +283,7 @@
             <span class="lb-name">{{ d_row.nombre }}</span>
             <span class="lb-gap">
               {% if es_lider_d %}
-                LÃ­der del dÃ­a
+                Lider del dia
               {% elif d_row.ventas_dia == 0 %}
                 0 ventas
               {% else %}
@@ -305,20 +305,20 @@
   </div>
 </section>
 
-<!-- REPORTE OPERATIVO WHATSAPP (SOLO LÃDER) -->
+<!-- REPORTE OPERATIVO WHATSAPP (SOLO LIDER) -->
 {% if session.get('rol') == 'Lider' %}
 <section class="card">
   <div class="section-header">
     <div>
       <h2>Reporte Operativo</h2>
-      <p class="subtitle">Formato de texto para difusiÃ³n interna</p>
+      <p class="subtitle">Formato de texto para difusion interna</p>
     </div>
     <span class="badge">Admin</span>
   </div>
 
   <div class="form-group">
     <textarea id="whatsapp-report" rows="12" readonly>Buenas noches, equipo. ðŸ¬
-Corte del dÃ­a ({{ fecha_corte }}):
+Corte del dia ({{ fecha_corte }}):
 
 {% for r in ranking_dia if r.ventas_dia > 0 or r.tuvo_turno == 1 -%}
 {% if r.ventas_dia > 0 -%}
@@ -327,7 +327,7 @@ Corte del dÃ­a ({{ fecha_corte }}):
 âš ï¸ {{ r.nombre }}: 0
 {% endif -%}
 {% endfor %}
-Total del dÃ­a: {{ total_dia }} vasos. Â¡Sigamos empujando el consumo por asistente! ðŸ’ª</textarea>
+Total del dia: {{ total_dia }} vasos. Â¡Sigamos empujando el consumo por asistente! ðŸ’ª</textarea>
   </div>
 
   <button type="button" class="btn-secondary" id="btn-copy-wa" onclick="copiarReporteWA()">
@@ -388,7 +388,7 @@ Total del dÃ­a: {{ total_dia }} vasos. Â¡Sigamos empujando el consumo por as
     </table>
   </div>
   {% else %}
-    <p class="subtitle">AÃºn no hay cierres semanales registrados en este concurso.</p>
+    <p class="subtitle">Aun no hay cierres semanales registrados en este concurso.</p>
   {% endif %}
 </section>
 {% endif %}
