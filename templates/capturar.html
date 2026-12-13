@@ -9,13 +9,22 @@
     <span class="badge">Admin</span>
   </div>
 
-  <form method="POST" action="{{ url_for('capturar') }}">
+      <div style="background: rgba(255,255,255,0.04); border: 1px dashed rgba(255,255,255,0.2); border-radius: 12px; padding: 1rem; margin-bottom: 1.2rem;">
+        <label for="filtroProductoPdf" style="margin-top: 0;">Producto en PDF (Concurso activo)</label>
+        <input type="text" id="filtroProductoPdf" value="{{ concurso.producto_meta if concurso and concurso.producto_meta else 'GRANEL' }}" placeholder="Ej. GRANEL">
+        
+        <label for="pdfCorteInput" style="margin-top: 0.6rem;">Importar unidades desde PDF del POS</label>
+        <input type="file" id="pdfCorteInput" accept="application/pdf" style="margin-top: 0.3rem;">
+        <p id="pdfStatus" class="meta" style="margin-top: 0.5rem; margin-bottom: 0;">Sube el reporte PDF para autocompletar las ventas del equipo activo.</p>
+    </div>
+
+    <form method="POST" action="{{ url_for('capturar') }}">
     <div class="form-group">
-      <label for="concurso_id">Concurso donde se sumarán las ventas</label>
+      <label for="concurso_id">Concurso donde se sumarÃ¡n las ventas</label>
       <select id="concurso_id" name="concurso_id">
         {% for c in concursos_lista %}
           <option value="{{ c.id_concurso }}" {% if loop.first %}selected{% endif %}>
-            {{ c.titulo }} ({{ c.estado }}){% if c.producto_meta %} — {{ c.producto_meta }}{% endif %}
+            {{ c.titulo }} ({{ c.estado }}){% if c.producto_meta %} â€” {{ c.producto_meta }}{% endif %}
           </option>
         {% endfor %}
       </select>
@@ -51,4 +60,103 @@
     <button type="submit" style="margin-top: 0.75rem;">Guardar Corte</button>
   </form>
 </section>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    const fileInput = document.getElementById("pdfCorteInput");
+    const filtroInput = document.getElementById("filtroProductoPdf");
+    const statusEl = document.getElementById("pdfStatus");
+
+    if (!fileInput || typeof pdfjsLib === "undefined") return;
+    pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+    const normalizar = (txt) => txt
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toUpperCase()
+        .replace(/\s+/g, " ")
+        .trim();
+
+    fileInput.addEventListener("change", async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        statusEl.textContent = "Leyendo PDF...";
+        try {
+            const arrayBuffer = await file.arrayBuffer();
+            const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+            let lineas = [];
+
+            for (let p = 1; p <= pdf.numPages; p++) {
+                const page = await pdf.getPage(p);
+                const content = await page.getTextContent();
+                // Agrupar fragmentos por coordenada Y aproximada para reconstruir filas
+                const filas = {};
+                content.items.forEach(item => {
+                    const y = Math.round(item.transform[5] / 4) * 4;
+                    if (!filas[y]) filas[y] = [];
+                    filas[y].push({ x: item.transform[4], str: item.str });
+                });
+                Object.keys(filas)
+                    .sort((a, b) => b - a)
+                    .forEach(y => {
+                        const textoFila = filas[y]
+                            .sort((a, b) => a.x - b.x)
+                            .map(i => i.str)
+                            .join(" ");
+                        if (textoFila.trim()) lineas.push(normalizar(textoFila));
+                    });
+            }
+
+            // Filtrar bloque del producto si se especifico palabra clave
+            const clave = normalizar(filtroInput.value || "");
+            let lineasObjetivo = lineas;
+
+            if (clave) {
+                const idxInicio = lineas.findIndex(l => l.includes(clave));
+                if (idxInicio !== -1) {
+                    const sub = [];
+                    for (let i = idxInicio + 1; i < lineas.length; i++) {
+                        // Detenerse si llega a un subtotal o total general de ese articulo
+                        if (/^(TOTAL|SUBTOTAL)\b/.test(lineas[i])) break;
+                        sub.push(lineas[i]);
+                    }
+                    if (sub.length > 0) lineasObjetivo = sub;
+                }
+            }
+
+            // Cruzar contra los participantes activos dibujados en el DOM
+            const items = document.querySelectorAll(".capture-item");
+            let detectados = 0;
+
+            items.forEach(item => {
+                const strong = item.querySelector("strong");
+                const numInput = item.querySelector('input[type="number"]');
+                const chkInput = item.querySelector('input[type="checkbox"]');
+                if (!strong || !numInput) return;
+
+                const nombreUsuario = normalizar(strong.textContent);
+                const lineaMatch = lineasObjetivo.find(l => l.includes(nombreUsuario));
+
+                if (lineaMatch) {
+                    // Extraer el primer entero independiente despues del nombre (unidades)
+                    const despuesNombre = lineaMatch.split(nombreUsuario)[1] || lineaMatch;
+                    const matchCant = despuesNombre.match(/\b(\d+)\b/);
+                    if (matchCant) {
+                        const unidades = parseInt(matchCant[1], 10);
+                        numInput.value = unidades;
+                        if (chkInput && unidades > 0) chkInput.checked = true;
+                        detectados++;
+                    }
+                }
+            });
+
+            statusEl.textContent = `Listo: se autocompletaron ${detectados} participantes con ventas en el PDF. Verifica turnos y guarda.`;
+        } catch (err) {
+            console.error(err);
+            statusEl.textContent = "Error al leer el PDF. Verifica que sea el reporte digital del POS.";
+        }
+    });
+});
+</script>
 {% endblock %}
