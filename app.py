@@ -79,7 +79,7 @@ def login():
             session["rol"] = user["nombre_rol"]
             return redirect(url_for("dashboard"))
 
-        flash("NÃºmero de empleado o contraseÃ±a incorrectos.", "danger")
+        flash("NÃƒÂºmero de empleado o contraseÃƒÂ±a incorrectos.", "danger")
 
     return render_template("login.html")
 
@@ -169,7 +169,7 @@ def dashboard():
             fin = ini + timedelta(days=6)
             etiqueta = f"Semana {ini.isocalendar()[1]} ({ini.strftime('%d/%m')} - {fin.strftime('%d/%m')})"
             if ini == semana_actual_inicio and concurso["estado"] == "Activo":
-                etiqueta += " • Actual"
+                etiqueta += " â€¢ Actual"
             semanas_disponibles.append({"valor": ini.isoformat(), "etiqueta": etiqueta})
 
     semana_param = request.args.get("semana")
@@ -311,7 +311,7 @@ def renombrar_concurso():
     nuevo_nombre = request.form.get("nuevo_nombre", "").strip()
 
     if not concurso_id or not nuevo_nombre:
-        flash("Escribe un nombre válido para el concurso.", "danger")
+        flash("Escribe un nombre vÃ¡lido para el concurso.", "danger")
         return redirect(url_for("dashboard"))
 
     conn = get_db()
@@ -512,7 +512,7 @@ def usuarios():
                 conn.commit()
                 flash(f"Integrante {nombre} registrado.", "success")
             except mysql.connector.Error:
-                flash("Ese nÃºmero de empleado ya existe.", "danger")
+                flash("Ese nÃƒÂºmero de empleado ya existe.", "danger")
 
     cur.execute("""
         SELECT u.*, r.nombre_rol FROM usuarios u
@@ -526,5 +526,34 @@ def usuarios():
     return render_template("usuarios.html", usuarios=lista)
 
 
-if __name__ == "__main__":
+
+@app.route("/usuarios/alta-rapida", methods=["POST"])
+def alta_rapida_usuario():
+    if session.get("rol") not in ("Admin", "Lider"):
+        return {"ok": False, "error": "No autorizado"}, 403
+    data = request.get_json(silent=True) or {}
+    nombre = (data.get("nombre") or "").strip().upper()
+    ps = (data.get("ps") or "").strip() or f"TMP{int(datetime.now().timestamp()) % 100000}"
+    if not nombre:
+        return {"ok": False, "error": "Nombre requerido"}, 400
+
+    conn = get_db()
+    cur = conn.cursor(dictionary=True)
+    cur.execute("SELECT id_usuario FROM usuarios WHERE UPPER(nombre) = %s", (nombre,))
+    existente = cur.fetchone()
+    if existente:
+        cur.execute("UPDATE usuarios SET activo = 1 WHERE id_usuario = %s", (existente["id_usuario"],))
+        uid = existente["id_usuario"]
+    else:
+        cur.execute(
+            "INSERT INTO usuarios (numero_ps, nombre, rol, activo) VALUES (%s, %s, 'Staff', 1)",
+            (ps, nombre)
+        )
+        uid = cur.lastrowid
+    conn.commit()
+    cur.close()
+    conn.close()
+    return {"ok": True, "id_usuario": uid, "nombre": nombre, "ps": ps}
+
+if __name__ == '__main__':
     app.run(debug=True, port=5000)

@@ -15,16 +15,16 @@
         
         <label for="pdfCorteInput" style="margin-top: 0.6rem;">Importar unidades desde PDF del POS</label>
         <input type="file" id="pdfCorteInput" accept="application/pdf" style="margin-top: 0.3rem;">
-        <p id="pdfStatus" class="meta" style="margin-top: 0.5rem; margin-bottom: 0;">Sube el reporte PDF para autocompletar las ventas del equipo activo.</p>
+        <p id="pdfStatus" class="meta" style="margin-top: 0.5rem; margin-bottom: 0;">Sube el reporte PDF para autocompletar las ventas del equipo activo.</p><div id="pdfNuevosBox" style="display:none; margin-top:0.75rem; padding-top:0.75rem; border-top:1px solid rgba(255,255,255,0.12);"></div>
     </div>
 
     <form method="POST" action="{{ url_for('capturar') }}">
     <div class="form-group">
-      <label for="concurso_id">Concurso donde se sumarÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¡n las ventas</label>
+      <label for="concurso_id">Concurso donde se sumarÃ¡n las ventas</label>
       <select id="concurso_id" name="concurso_id">
         {% for c in concursos_lista %}
           <option value="{{ c.id_concurso }}" {% if loop.first %}selected{% endif %}>
-            {{ c.titulo }} ({{ c.estado }}){% if c.producto_meta %} ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â {{ c.producto_meta }}{% endif %}
+            {{ c.titulo }} ({{ c.estado }}){% if c.producto_meta %}{{ c.producto_meta }}{% endif %}
           </option>
         {% endfor %}
       </select>
@@ -66,9 +66,12 @@ document.addEventListener("DOMContentLoaded", () => {
     const fileInput = document.getElementById("pdfCorteInput");
     const filtroInput = document.getElementById("filtroProductoPdf");
     const statusEl = document.getElementById("pdfStatus");
+    const nuevosBox = document.getElementById("pdfNuevosBox");
 
     if (!fileInput || typeof pdfjsLib === "undefined") return;
     pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+    const SISTEMA_IGNORAR = ["KIOSK", "ANDROID", "IOS", "WESERVER", "HUBSTER", "TODO LIST"];
 
     const normalizar = (txt) => (txt || "")
         .normalize("NFD")
@@ -84,82 +87,128 @@ document.addEventListener("DOMContentLoaded", () => {
 
         statusEl.textContent = "Leyendo PDF...";
         statusEl.style.color = "";
+        if (nuevosBox) { nuevosBox.style.display = "none"; nuevosBox.innerHTML = ""; }
 
         try {
             const arrayBuffer = await file.arrayBuffer();
             const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
             const claveProducto = normalizar(filtroInput.value || "VASO GRANEL");
 
-            // 1. Detectar todos los inputs numericos de ventas sin depender de clases CSS
+            // 1. Participantes ya registrados en pantalla
             const participantes = [];
             document.querySelectorAll('input[type="number"]').forEach(numInput => {
                 if (!numInput.name || !numInput.name.startsWith("ventas_")) return;
                 const fila = numInput.closest("div, label, tr, li") || numInput.parentElement;
                 if (!fila) return;
-
-                // Extraer texto limpio de la fila (quitando "PS: 12345")
                 const textoFila = fila.innerText.replace(/PS:\s*\d+/gi, " ");
                 const nombreNorm = normalizar(textoFila);
                 const chkInput = fila.querySelector('input[type="checkbox"]');
-
                 if (nombreNorm) {
-                    participantes.push({
-                        nombre: nombreNorm,
-                        numInput,
-                        chkInput,
-                        ventas: null
-                    });
+                    participantes.push({ nombre: nombreNorm, numInput, chkInput, ventas: null });
                 }
             });
 
-            // 2. Leer pagina por pagina del PDF
+            // 2. Extraer ventas por cada User: en el PDF
+            const ventasPdf = {};
             for (let p = 1; p <= pdf.numPages; p++) {
                 const page = await pdf.getPage(p);
                 const content = await page.getTextContent();
-
-                // Ordenar items por coordenada Y descendente y X ascendente
                 const itemsOrdenados = content.items
                     .map(i => ({ x: i.transform[4], y: i.transform[5], str: i.str }))
                     .sort((a, b) => (Math.abs(b.y - a.y) > 4 ? b.y - a.y : a.x - b.x));
 
                 const paginaNorm = normalizar(itemsOrdenados.map(i => i.str).join(" "));
 
-                // Verificar si la pagina pertenece a un participante activo
-                const partMatch = participantes.find(part => paginaNorm.includes(part.nombre));
-                if (!partMatch) continue;
+                // Detectar nombre de usuario en la hoja (ignorando "USER TODO LIST...")
+                const matchesUser = [...paginaNorm.matchAll(/\bUSER\s+([A-Z\s]+?)(?=\s+(?:POS SESSION|CINEPOLIS|BUSINESS DATE|LIMIT TO|STOCK LOCATION|WORKSTATION|ITEM CLASS)\b)/g)];
+                let usuarioHoja = null;
+                for (const m of matchesUser) {
+                    const cand = m[1].trim();
+                    if (!SISTEMA_IGNORAR.some(sys => cand.startsWith(sys))) {
+                        usuarioHoja = cand;
+                        break;
+                    }
+                }
+                if (!usuarioHoja) continue;
 
-                // Buscar la palabra clave y extraer la cantidad antes de PZA
                 const idxProd = paginaNorm.indexOf(claveProducto);
                 if (idxProd !== -1) {
                     const tramo = paginaNorm.slice(idxProd);
                     const mCant = tramo.match(/(\d+(?:\.\d+)?)\s*PZA\b/);
                     if (mCant) {
                         const unidades = Math.round(parseFloat(mCant[1]));
-                        if (!isNaN(unidades)) {
-                            partMatch.ventas = unidades;
+                        if (!isNaN(unidades) && unidades > 0) {
+                            ventasPdf[usuarioHoja] = unidades;
                         }
                     }
                 }
             }
 
-            // 3. Rellenar los campos detectados
+            // 3. Cruzar registrados vs nuevos no registrados
             let detectados = 0;
-            participantes.forEach(part => {
-                if (part.ventas !== null) {
-                    part.numInput.value = part.ventas;
-                    if (part.chkInput && part.ventas > 0) {
-                        part.chkInput.checked = true;
-                    }
+            const noRegistrados = [];
+
+            Object.entries(ventasPdf).forEach(([nombrePdf, unidades]) => {
+                const partMatch = participantes.find(
+                    part => part.nombre === nombrePdf || part.nombre.includes(nombrePdf) || nombrePdf.includes(part.nombre)
+                );
+                if (partMatch) {
+                    partMatch.numInput.value = unidades;
+                    if (partMatch.chkInput) partMatch.chkInput.checked = true;
                     detectados++;
+                } else {
+                    noRegistrados.push({ nombre: nombrePdf, unidades });
                 }
             });
 
-            if (detectados > 0) {
-                statusEl.textContent = `¡Listo! Se cargaron ${detectados} de ${participantes.length} participantes activos con "${claveProducto}".`;
-                statusEl.style.color = "#4ade80";
-            } else {
-                statusEl.textContent = `Revisados ${participantes.length} activos, 0 coincidencias para "${claveProducto}".`;
-                statusEl.style.color = "#facc15";
+            statusEl.textContent = `¡Listo! Se cargaron ${detectados} participantes registrados con "${claveProducto}".`;
+            statusEl.style.color = "#4ade80";
+
+            // 4. Mostrar alerta si hay vendedores nuevos en el PDF que no estan en la BD
+            if (noRegistrados.length > 0 && nuevosBox) {
+                nuevosBox.style.display = "block";
+                nuevosBox.innerHTML = `<p style="color:#fbbf24; font-size:0.85rem; margin-bottom:0.5rem;"><strong>No registrados en Equipo (${noRegistrados.length}):</strong></p>`;
+                noRegistrados.forEach(nuevo => {
+                    const row = document.createElement("div");
+                    row.style.cssText = "display:flex; justify-content:space-between; align-items:center; gap:0.5rem; margin-bottom:0.4rem; font-size:0.85rem;";
+                    row.innerHTML = `<span>${nuevo.nombre} (<strong>${nuevo.unidades} uds</strong>)</span>`;
+                    const btn = document.createElement("button");
+                    btn.type = "button";
+                    btn.className = "btn-secondary";
+                    btn.style.cssText = "padding:0.25rem 0.6rem; font-size:0.78rem; width:auto;";
+                    btn.textContent = "+ Dar de alta y sumar";
+                    btn.onclick = async () => {
+                        btn.disabled = true;
+                        btn.textContent = "Agregando...";
+                        const res = await fetch("/usuarios/alta-rapida", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ nombre: nuevo.nombre })
+                        });
+                        const data = await res.json();
+                        if (data.ok) {
+                            // Agregar fila visualmente al formulario actual sin recargar
+                            const listaCont = participantes[0]?.numInput.closest("form");
+                            const btnSubmit = listaCont?.querySelector('button[type="submit"]');
+                            const nuevaFila = document.createElement("div");
+                            nuevaFila.className = "capture-item";
+                            nuevaFila.style.cssText = "display:flex; justify-content:space-between; align-items:center; padding:0.75rem; border:1px solid #4ade80; border-radius:10px; margin-bottom:0.6rem;";
+                            nuevaFila.innerHTML = `
+                                <label style="display:flex; align-items:center; gap:0.6rem; margin:0;">
+                                    <input type="checkbox" name="asistio_${data.id_usuario}" checked>
+                                    <div><strong>${data.nombre}</strong><div class="meta">PS: ${data.ps} (Nuevo)</div></div>
+                                </label>
+                                <input type="number" name="ventas_${data.id_usuario}" value="${nuevo.unidades}" min="0" style="width:70px; text-align:center;">
+                            `;
+                            if (listaCont && btnSubmit) listaCont.insertBefore(nuevaFila, btnSubmit);
+                            row.innerHTML = `<span style="color:#4ade80;">✓ ${data.nombre} agregado con ${nuevo.unidades} uds</span>`;
+                        } else {
+                            btn.textContent = "Error";
+                        }
+                    };
+                    row.appendChild(btn);
+                    nuevosBox.appendChild(row);
+                });
             }
         } catch (err) {
             console.error(err);
