@@ -11,7 +11,7 @@
 
       <div style="background: rgba(255,255,255,0.04); border: 1px dashed rgba(255,255,255,0.2); border-radius: 12px; padding: 1rem; margin-bottom: 1.2rem;">
         <label for="filtroProductoPdf" style="margin-top: 0;">Producto en PDF (Concurso activo)</label>
-        <input type="text" id="filtroProductoPdf" value="{{ concurso.producto_meta if concurso and concurso.producto_meta else 'GRANEL' }}" placeholder="Ej. GRANEL">
+        <input type="text" id="filtroProductoPdf" value="{{ concurso.producto_meta if concurso and concurso.producto_meta else 'VASO GRANEL' }}" placeholder="Ej. GRANEL">
         
         <label for="pdfCorteInput" style="margin-top: 0.6rem;">Importar unidades desde PDF del POS</label>
         <input type="file" id="pdfCorteInput" accept="application/pdf" style="margin-top: 0.3rem;">
@@ -20,11 +20,11 @@
 
     <form method="POST" action="{{ url_for('capturar') }}">
     <div class="form-group">
-      <label for="concurso_id">Concurso donde se sumarÃ¡n las ventas</label>
+      <label for="concurso_id">Concurso donde se sumarÃƒÂ¡n las ventas</label>
       <select id="concurso_id" name="concurso_id">
         {% for c in concursos_lista %}
           <option value="{{ c.id_concurso }}" {% if loop.first %}selected{% endif %}>
-            {{ c.titulo }} ({{ c.estado }}){% if c.producto_meta %} â€” {{ c.producto_meta }}{% endif %}
+            {{ c.titulo }} ({{ c.estado }}){% if c.producto_meta %} Ã¢â‚¬â€ {{ c.producto_meta }}{% endif %}
           </option>
         {% endfor %}
       </select>
@@ -81,51 +81,64 @@ document.addEventListener("DOMContentLoaded", () => {
         const file = e.target.files[0];
         if (!file) return;
 
-        statusEl.textContent = "Leyendo PDF...";
+        statusEl.textContent = "Analizando reporte POS...";
         try {
             const arrayBuffer = await file.arrayBuffer();
             const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-            let lineas = [];
+            const claveProducto = normalizar(filtroInput.value || "VASO GRANEL");
+            const ventasPorUsuario = {};
 
             for (let p = 1; p <= pdf.numPages; p++) {
                 const page = await pdf.getPage(p);
                 const content = await page.getTextContent();
-                // Agrupar fragmentos por coordenada Y aproximada para reconstruir filas
+
+                // Reconstruir filas ordenadas de arriba hacia abajo y de izquierda a derecha
                 const filas = {};
                 content.items.forEach(item => {
-                    const y = Math.round(item.transform[5] / 4) * 4;
+                    const y = Math.round(item.transform[5] / 5) * 5;
                     if (!filas[y]) filas[y] = [];
                     filas[y].push({ x: item.transform[4], str: item.str });
                 });
-                Object.keys(filas)
+
+                const lineasPagina = Object.keys(filas)
                     .sort((a, b) => b - a)
-                    .forEach(y => {
-                        const textoFila = filas[y]
-                            .sort((a, b) => a.x - b.x)
-                            .map(i => i.str)
-                            .join(" ");
-                        if (textoFila.trim()) lineas.push(normalizar(textoFila));
-                    });
-            }
+                    .map(y => normalizar(
+                        filas[y].sort((a, b) => a.x - b.x).map(i => i.str).join(" ")
+                    ))
+                    .filter(Boolean);
 
-            // Filtrar bloque del producto si se especifico palabra clave
-            const clave = normalizar(filtroInput.value || "");
-            let lineasObjetivo = lineas;
+                const textoCompletoPagina = lineasPagina.join(" | ");
 
-            if (clave) {
-                const idxInicio = lineas.findIndex(l => l.includes(clave));
-                if (idxInicio !== -1) {
-                    const sub = [];
-                    for (let i = idxInicio + 1; i < lineas.length; i++) {
-                        // Detenerse si llega a un subtotal o total general de ese articulo
-                        if (/^(TOTAL|SUBTOTAL)\b/.test(lineas[i])) break;
-                        sub.push(lineas[i]);
+                // 1. Detectar el cajero de esta pagina (ignorar "USER: TODO LIST...")
+                let usuarioPagina = null;
+                for (const linea of lineasPagina) {
+                    const mUser = linea.match(/\bUSER:\s*([A-Z\s]+?)(?=\s*(?:POS SESSION|CINEPOLIS|BUSINESS DATE|LIMIT TO|\||$))/);
+                    if (mUser) {
+                        const candidato = mUser[1].trim();
+                        if (!candidato.startsWith("TODO LIST")) {
+                            usuarioPagina = candidato;
+                            break;
+                        }
                     }
-                    if (sub.length > 0) lineasObjetivo = sub;
+                }
+                if (!usuarioPagina) continue;
+
+                // 2. Buscar el producto en esta pagina y extraer su cantidad antes de PZA
+                // Se busca desde la aparicion de claveProducto hasta el siguiente numero decimal + PZA
+                const idxProd = textoCompletoPagina.indexOf(claveProducto);
+                if (idxProd !== -1) {
+                    const tramo = textoCompletoPagina.slice(idxProd);
+                    const mCant = tramo.match(/(\d+(?:,\d{3})*(?:\.\d+)?)\s*\|?\s*PZA\b/);
+                    if (mCant) {
+                        const unidades = Math.round(parseFloat(mCant[1].replace(/,/g, "")));
+                        if (!isNaN(unidades)) {
+                            ventasPorUsuario[usuarioPagina] = unidades;
+                        }
+                    }
                 }
             }
 
-            // Cruzar contra los participantes activos dibujados en el DOM
+            // 3. Cruzar contra los participantes activos dibujados en el formulario
             const items = document.querySelectorAll(".capture-item");
             let detectados = 0;
 
@@ -135,26 +148,30 @@ document.addEventListener("DOMContentLoaded", () => {
                 const chkInput = item.querySelector('input[type="checkbox"]');
                 if (!strong || !numInput) return;
 
-                const nombreUsuario = normalizar(strong.textContent);
-                const lineaMatch = lineasObjetivo.find(l => l.includes(nombreUsuario));
+                const nombreActivo = normalizar(strong.textContent);
+                // Coincidencia exacta o contenida (ej. "MANUEL SILVA" coincide con "MANUEL SILVA")
+                const keyMatch = Object.keys(ventasPorUsuario).find(
+                    uPdf => uPdf === nombreActivo || uPdf.includes(nombreActivo) || nombreActivo.includes(uPdf)
+                );
 
-                if (lineaMatch) {
-                    // Extraer el primer entero independiente despues del nombre (unidades)
-                    const despuesNombre = lineaMatch.split(nombreUsuario)[1] || lineaMatch;
-                    const matchCant = despuesNombre.match(/\b(\d+)\b/);
-                    if (matchCant) {
-                        const unidades = parseInt(matchCant[1], 10);
-                        numInput.value = unidades;
-                        if (chkInput && unidades > 0) chkInput.checked = true;
-                        detectados++;
-                    }
+                if (keyMatch !== undefined) {
+                    const unidades = ventasPorUsuario[keyMatch];
+                    numInput.value = unidades;
+                    if (chkInput && unidades > 0) chkInput.checked = true;
+                    detectados++;
                 }
             });
 
-            statusEl.textContent = `Listo: se autocompletaron ${detectados} participantes con ventas en el PDF. Verifica turnos y guarda.`;
+            if (detectados > 0) {
+                statusEl.textContent = `¡Listo! Se cargaron ${detectados} participantes con "${claveProducto}". Revisa los turnos y presiona GUARDAR CORTE.`;
+                statusEl.style.color = "#4ade80";
+            } else {
+                statusEl.textContent = `No se encontraron ventas para "${claveProducto}" en los participantes activos. Revisa la palabra clave.`;
+                statusEl.style.color = "#facc15";
+            }
         } catch (err) {
             console.error(err);
-            statusEl.textContent = "Error al leer el PDF. Verifica que sea el reporte digital del POS.";
+            statusEl.textContent = "Error al procesar el PDF.";
         }
     });
 });
