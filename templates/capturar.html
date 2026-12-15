@@ -20,11 +20,11 @@
 
     <form method="POST" action="{{ url_for('capturar') }}">
     <div class="form-group">
-      <label for="concurso_id">Concurso donde se sumarÃƒÂ¡n las ventas</label>
+      <label for="concurso_id">Concurso donde se sumarÃƒÆ’Ã‚Â¡n las ventas</label>
       <select id="concurso_id" name="concurso_id">
         {% for c in concursos_lista %}
           <option value="{{ c.id_concurso }}" {% if loop.first %}selected{% endif %}>
-            {{ c.titulo }} ({{ c.estado }}){% if c.producto_meta %} Ã¢â‚¬â€ {{ c.producto_meta }}{% endif %}
+            {{ c.titulo }} ({{ c.estado }}){% if c.producto_meta %} ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â {{ c.producto_meta }}{% endif %}
           </option>
         {% endfor %}
       </select>
@@ -70,10 +70,11 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!fileInput || typeof pdfjsLib === "undefined") return;
     pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 
-    const normalizar = (txt) => txt
+    const normalizar = (txt) => (txt || "")
         .normalize("NFD")
         .replace(/[\u0300-\u036f]/g, "")
         .toUpperCase()
+        .replace(/[^A-Z0-9\s\.]/g, " ")
         .replace(/\s+/g, " ")
         .trim();
 
@@ -81,18 +82,36 @@ document.addEventListener("DOMContentLoaded", () => {
         const file = e.target.files[0];
         if (!file) return;
 
-        statusEl.textContent = "Analizando reporte POS...";
+        statusEl.textContent = "Leyendo PDF...";
+        statusEl.style.color = "";
+
         try {
             const arrayBuffer = await file.arrayBuffer();
             const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
             const claveProducto = normalizar(filtroInput.value || "VASO GRANEL");
-            const ventasPorUsuario = {};
 
+            // 1. Obtener lista de participantes activos desde el formulario
+            const participantes = [];
+            document.querySelectorAll(".capture-item").forEach(item => {
+                const strong = item.querySelector("strong");
+                const numInput = item.querySelector('input[type="number"]');
+                const chkInput = item.querySelector('input[type="checkbox"]');
+                if (strong && numInput) {
+                    participantes.push({
+                        nombre: normalizar(strong.textContent),
+                        numInput,
+                        chkInput,
+                        ventas: null
+                    });
+                }
+            });
+
+            // 2. Revisar pagina por pagina del PDF
             for (let p = 1; p <= pdf.numPages; p++) {
                 const page = await pdf.getPage(p);
                 const content = await page.getTextContent();
 
-                // Reconstruir filas ordenadas de arriba hacia abajo y de izquierda a derecha
+                // Reconstruir filas ordenadas de arriba hacia abajo (Y) e izquierda a derecha (X)
                 const filas = {};
                 content.items.forEach(item => {
                     const y = Math.round(item.transform[5] / 5) * 5;
@@ -100,78 +119,54 @@ document.addEventListener("DOMContentLoaded", () => {
                     filas[y].push({ x: item.transform[4], str: item.str });
                 });
 
-                const lineasPagina = Object.keys(filas)
+                const textoPagina = Object.keys(filas)
                     .sort((a, b) => b - a)
-                    .map(y => normalizar(
-                        filas[y].sort((a, b) => a.x - b.x).map(i => i.str).join(" ")
-                    ))
-                    .filter(Boolean);
+                    .map(y => filas[y].sort((a, b) => a.x - b.x).map(i => i.str).join(" "))
+                    .join(" ");
 
-                const textoCompletoPagina = lineasPagina.join(" | ");
+                const paginaNorm = normalizar(textoPagina);
 
-                // 1. Detectar el cajero de esta pagina (ignorar "USER: TODO LIST...")
-                let usuarioPagina = null;
-                for (const linea of lineasPagina) {
-                    const mUser = linea.match(/\bUSER:\s*([A-Z\s]+?)(?=\s*(?:POS SESSION|CINEPOLIS|BUSINESS DATE|LIMIT TO|\||$))/);
-                    if (mUser) {
-                        const candidato = mUser[1].trim();
-                        if (!candidato.startsWith("TODO LIST")) {
-                            usuarioPagina = candidato;
-                            break;
-                        }
-                    }
-                }
-                if (!usuarioPagina) continue;
+                // Ver si esta pagina pertenece a alguno de nuestros participantes activos
+                const participantePagina = participantes.find(part => paginaNorm.includes(part.nombre));
+                if (!participantePagina) continue;
 
-                // 2. Buscar el producto en esta pagina y extraer su cantidad antes de PZA
-                // Se busca desde la aparicion de claveProducto hasta el siguiente numero decimal + PZA
-                const idxProd = textoCompletoPagina.indexOf(claveProducto);
+                // Buscar el producto clave en esta pagina y tomar el numero justo antes de PZA
+                const idxProd = paginaNorm.indexOf(claveProducto);
                 if (idxProd !== -1) {
-                    const tramo = textoCompletoPagina.slice(idxProd);
-                    const mCant = tramo.match(/(\d+(?:,\d{3})*(?:\.\d+)?)\s*\|?\s*PZA\b/);
+                    const despuesProd = paginaNorm.slice(idxProd);
+                    const mCant = despuesProd.match(/(\d+(?:\.\d+)?)\s*PZA\b/);
                     if (mCant) {
-                        const unidades = Math.round(parseFloat(mCant[1].replace(/,/g, "")));
+                        const unidades = Math.round(parseFloat(mCant[1]));
                         if (!isNaN(unidades)) {
-                            ventasPorUsuario[usuarioPagina] = unidades;
+                            participantePagina.ventas = unidades;
                         }
                     }
                 }
             }
 
-            // 3. Cruzar contra los participantes activos dibujados en el formulario
-            const items = document.querySelectorAll(".capture-item");
+            // 3. Rellenar los inputs en pantalla
             let detectados = 0;
-
-            items.forEach(item => {
-                const strong = item.querySelector("strong");
-                const numInput = item.querySelector('input[type="number"]');
-                const chkInput = item.querySelector('input[type="checkbox"]');
-                if (!strong || !numInput) return;
-
-                const nombreActivo = normalizar(strong.textContent);
-                // Coincidencia exacta o contenida (ej. "MANUEL SILVA" coincide con "MANUEL SILVA")
-                const keyMatch = Object.keys(ventasPorUsuario).find(
-                    uPdf => uPdf === nombreActivo || uPdf.includes(nombreActivo) || nombreActivo.includes(uPdf)
-                );
-
-                if (keyMatch !== undefined) {
-                    const unidades = ventasPorUsuario[keyMatch];
-                    numInput.value = unidades;
-                    if (chkInput && unidades > 0) chkInput.checked = true;
+            participantes.forEach(part => {
+                if (part.ventas !== null) {
+                    part.numInput.value = part.ventas;
+                    if (part.chkInput && part.ventas > 0) {
+                        part.chkInput.checked = true;
+                    }
                     detectados++;
                 }
             });
 
             if (detectados > 0) {
-                statusEl.textContent = `¡Listo! Se cargaron ${detectados} participantes con "${claveProducto}". Revisa los turnos y presiona GUARDAR CORTE.`;
+                statusEl.textContent = `¡Listo! Se cargaron ${detectados} participantes con "${claveProducto}". Revisa los turnos y guarda.`;
                 statusEl.style.color = "#4ade80";
             } else {
-                statusEl.textContent = `No se encontraron ventas para "${claveProducto}" en los participantes activos. Revisa la palabra clave.`;
+                statusEl.textContent = `No se encontraron ventas para "${claveProducto}" en los participantes activos.`;
                 statusEl.style.color = "#facc15";
             }
         } catch (err) {
             console.error(err);
-            statusEl.textContent = "Error al procesar el PDF.";
+            statusEl.textContent = "Error al leer el PDF.";
+            statusEl.style.color = "#f87171";
         }
     });
 });
